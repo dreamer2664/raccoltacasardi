@@ -1,0 +1,866 @@
+[
+ {
+  "file": "n00047.jpg",
+  "batch": "news",
+  "w": 2560,
+  "h": 1440,
+  "url": "https://barlettalive.it/wp-content/uploads/sites/11/2023/05/20220916_154822-scaled-1.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 154,
+  "all_scores": [
+   154,
+   6
+  ],
+  "cluster_id": 200,
+  "inliers": 245,
+  "good_verified": 250,
+  "id": "01 inl245"
+ },
+ {
+  "file": "n00016.webp",
+  "batch": "news",
+  "w": 2048,
+  "h": 1209,
+  "url": "https://barlettalive.it/wp-content/uploads/sites/11/2026/09/FB_IMG_1789983094281.webp",
+  "article": "",
+  "title": "",
+  "good_matches": 296,
+  "all_scores": [
+   2,
+   296
+  ],
+  "cluster_id": 172,
+  "inliers": 126,
+  "good_verified": 302,
+  "id": "02 inl126"
+ },
+ {
+  "file": "pdf3064_p002_93_299a37cf42.jpeg",
+  "batch": "pdf",
+  "w": 1095,
+  "h": 2155,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 34,
+  "all_scores": [
+   34,
+   34
+  ],
+  "cluster_id": 132,
+  "inliers": 110,
+  "good_verified": 136,
+  "id": "03 inl110"
+ },
+ {
+  "file": "wp0099.jpg",
+  "batch": "wp",
+  "w": 1250,
+  "h": 1600,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2023/12/Concerto-di-Natale-2.jpg",
+  "article": "https://www.liceocasardi.edu.it/2023/12/18/concerto-di-natale/concerto-di-natale-3/",
+  "title": "",
+  "good_matches": 129,
+  "all_scores": [
+   0,
+   129
+  ],
+  "cluster_id": 91,
+  "inliers": 92,
+  "good_verified": 135,
+  "id": "04 inl92"
+ },
+ {
+  "file": "wp0101.jpg",
+  "batch": "wp",
+  "w": 1250,
+  "h": 1600,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2023/12/Concerto-di-Natale.jpg",
+  "article": "https://www.liceocasardi.edu.it/2023/12/18/concerto-di-natale/concerto-di-natale/",
+  "title": "",
+  "good_matches": 129,
+  "all_scores": [
+   0,
+   129
+  ],
+  "cluster_id": 91,
+  "inliers": 92,
+  "good_verified": 135,
+  "id": "05 inl92"
+ },
+ {
+  "file": "n00348.jpg",
+  "batch": "news",
+  "w": 2040,
+  "h": 1536,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2023/07/IMG_7396.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 112,
+  "all_scores": [
+   30,
+   112
+  ],
+  "cluster_id": 477,
+  "inliers": 81,
+  "good_verified": 119,
+  "id": "06 inl81"
+ },
+ {
+  "file": "pdf2353_p002_98_ed0c9453fe.jpeg",
+  "batch": "pdf",
+  "w": 1095,
+  "h": 2155,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 62,
+  "all_scores": [
+   26,
+   62
+  ],
+  "cluster_id": 152,
+  "inliers": 74,
+  "good_verified": 138,
+  "id": "07 inl74"
+ },
+ {
+  "file": "n00112.jpg",
+  "batch": "news",
+  "w": 1063,
+  "h": 768,
+  "url": "https://barletta.news24.city/wp-content/uploads/sites/6/2017/02/Menzione-Speciale-elementari-1-Copia.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 71,
+  "all_scores": [
+   30,
+   71
+  ],
+  "cluster_id": 262,
+  "inliers": 64,
+  "good_verified": 86,
+  "id": "08 inl64"
+ },
+ {
+  "file": "wp0196.png",
+  "batch": "wp",
+  "w": 1086,
+  "h": 1536,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2024/10/MANIFESTO_SCIOPERO_31_OTT_24-1086x1536.png",
+  "article": "",
+  "title": "",
+  "good_matches": 90,
+  "all_scores": [
+   14,
+   90
+  ],
+  "cluster_id": 58,
+  "inliers": 55,
+  "good_verified": 92,
+  "id": "09 inl55"
+ },
+ {
+  "file": "n00039.jpeg",
+  "batch": "news",
+  "w": 1300,
+  "h": 1080,
+  "url": "https://barlettalive.it/wp-content/uploads/sites/11/2025/04/liceo-casardi-jazz.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 61,
+  "all_scores": [
+   4,
+   61
+  ],
+  "cluster_id": 192,
+  "inliers": 48,
+  "good_verified": 70,
+  "id": "10 inl48"
+ },
+ {
+  "file": "n00273.jpg",
+  "batch": "news",
+  "w": 1195,
+  "h": 1600,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2024/07/44-7623fe66-8fa1-49b8-87c0-3a8768e56e4f.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 86,
+  "all_scores": [
+   24,
+   86
+  ],
+  "cluster_id": 416,
+  "inliers": 45,
+  "good_verified": 106,
+  "id": "11 inl45"
+ },
+ {
+  "file": "wp0065.png",
+  "batch": "wp",
+  "w": 1587,
+  "h": 2245,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2024/10/MANIFESTO_SCIOPERO_31_OTT_24.png",
+  "article": "https://www.liceocasardi.edu.it/manifesto_sciopero_31_ott_24-3/",
+  "title": "",
+  "good_matches": 80,
+  "all_scores": [
+   11,
+   80
+  ],
+  "cluster_id": 58,
+  "inliers": 45,
+  "good_verified": 81,
+  "id": "12 inl45"
+ },
+ {
+  "file": "n00194.jpg",
+  "batch": "news",
+  "w": 1600,
+  "h": 900,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2025/11/577773342_1234793235351314_1482779971768989892_n.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 31,
+  "all_scores": [
+   13,
+   31
+  ],
+  "cluster_id": 339,
+  "inliers": 43,
+  "good_verified": 64,
+  "id": "13 inl43"
+ },
+ {
+  "file": "n00041.jpg",
+  "batch": "news",
+  "w": 1500,
+  "h": 843,
+  "url": "https://barlettalive.it/wp-content/uploads/sites/11/2024/11/liceo-classico-casardi.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 78,
+  "all_scores": [
+   78,
+   29
+  ],
+  "cluster_id": 194,
+  "inliers": 42,
+  "good_verified": 87,
+  "id": "14 inl42"
+ },
+ {
+  "file": "pdf2353_p001_177_313797239d.jpeg",
+  "batch": "pdf",
+  "w": 1098,
+  "h": 2158,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 48,
+  "all_scores": [
+   15,
+   48
+  ],
+  "cluster_id": 150,
+  "inliers": 42,
+  "good_verified": 101,
+  "id": "15 inl42"
+ },
+ {
+  "file": "wp0197.png",
+  "batch": "wp",
+  "w": 1448,
+  "h": 2048,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2024/10/MANIFESTO_SCIOPERO_31_OTT_24-1448x2048.png",
+  "article": "",
+  "title": "",
+  "good_matches": 77,
+  "all_scores": [
+   13,
+   77
+  ],
+  "cluster_id": 58,
+  "inliers": 41,
+  "good_verified": 78,
+  "id": "16 inl41"
+ },
+ {
+  "file": "n00136.jpeg",
+  "batch": "news",
+  "w": 918,
+  "h": 672,
+  "url": "https://barletta.news24.city/wp-content/uploads/sites/6/2026/11/image2-2-e1794990158380.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 70,
+  "all_scores": [
+   5,
+   70
+  ],
+  "cluster_id": 286,
+  "inliers": 39,
+  "good_verified": 92,
+  "id": "17 inl39"
+ },
+ {
+  "file": "wp0154.jpg",
+  "batch": "wp",
+  "w": 212,
+  "h": 300,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2024/04/Candidati_CSPI_COBAS_SCUOLA-212x300.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 48,
+  "all_scores": [
+   2,
+   48
+  ],
+  "cluster_id": 72,
+  "inliers": 38,
+  "good_verified": 50,
+  "id": "18 inl38"
+ },
+ {
+  "file": "bv00295.jpg",
+  "batch": "bv",
+  "w": 1200,
+  "h": 800,
+  "url": "https://barletta.gocity.it/library/foto/2016/libro_calvino.jpg",
+  "article": "https://www.barlettaviva.it/notizie/codice-calvino-l-universo-letterario-di-italo-calvino-raccontato-da-giuseppe-lagrasta/",
+  "title": "Codice Calvino: l’universo letterario di Italo Calvino raccontato da Giuseppe Lagrasta",
+  "good_matches": 120,
+  "all_scores": [
+   14,
+   120
+  ],
+  "cluster_id": 585,
+  "inliers": 37,
+  "good_verified": 77,
+  "id": "19 inl37"
+ },
+ {
+  "file": "wp0106.jpeg",
+  "batch": "wp",
+  "w": 1131,
+  "h": 1600,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2023/11/Il-dono-di-Luca-1.jpeg",
+  "article": "https://www.liceocasardi.edu.it/2023/11/21/il-dono-di-luca/il-dono-di-luca-2/",
+  "title": "",
+  "good_matches": 61,
+  "all_scores": [
+   5,
+   61
+  ],
+  "cluster_id": 96,
+  "inliers": 37,
+  "good_verified": 70,
+  "id": "20 inl37"
+ },
+ {
+  "file": "n00346.jpg",
+  "batch": "news",
+  "w": 1241,
+  "h": 1754,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2023/12/LOCANDINA_page-0001.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 61,
+  "all_scores": [
+   3,
+   61
+  ],
+  "cluster_id": 476,
+  "inliers": 37,
+  "good_verified": 64,
+  "id": "21 inl37"
+ },
+ {
+  "file": "n00347.jpg",
+  "batch": "news",
+  "w": 1131,
+  "h": 1600,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2023/11/Manifesto-il-dono-di-Luca.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 61,
+  "all_scores": [
+   5,
+   61
+  ],
+  "cluster_id": 96,
+  "inliers": 37,
+  "good_verified": 70,
+  "id": "22 inl37"
+ },
+ {
+  "file": "pdf3063_p001_565_4561aea07b.jpeg",
+  "batch": "pdf",
+  "w": 3072,
+  "h": 4455,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 67,
+  "all_scores": [
+   43,
+   67
+  ],
+  "cluster_id": 141,
+  "inliers": 36,
+  "good_verified": 116,
+  "id": "23 inl36"
+ },
+ {
+  "file": "n00013.webp",
+  "batch": "news",
+  "w": 1080,
+  "h": 723,
+  "url": "https://barlettalive.it/wp-content/uploads/sites/11/2026/09/FB_IMG_1789982911852.webp",
+  "article": "",
+  "title": "",
+  "good_matches": 63,
+  "all_scores": [
+   10,
+   63
+  ],
+  "cluster_id": 169,
+  "inliers": 34,
+  "good_verified": 68,
+  "id": "24 inl34"
+ },
+ {
+  "file": "wp0023.webp",
+  "batch": "wp",
+  "w": 1080,
+  "h": 1080,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2025/11/RilevazioneDatiGeneraliSidi2024.webp",
+  "article": "https://www.liceocasardi.edu.it/2025/11/27/rilevazione-dati-generali-a-s-2025-2026/rilevazionedatigeneralisidi2024/",
+  "title": "",
+  "good_matches": 46,
+  "all_scores": [
+   41,
+   46
+  ],
+  "cluster_id": 22,
+  "inliers": 34,
+  "good_verified": 74,
+  "id": "25 inl34"
+ },
+ {
+  "file": "pdf2353_p002_4_994b5f58a2.jpeg",
+  "batch": "pdf",
+  "w": 1088,
+  "h": 1097,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 54,
+  "all_scores": [
+   26,
+   54
+  ],
+  "cluster_id": 151,
+  "inliers": 33,
+  "good_verified": 63,
+  "id": "26 inl33"
+ },
+ {
+  "file": "n00250.jpeg",
+  "batch": "news",
+  "w": 1200,
+  "h": 1600,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2024/11/WhatsApp-Image-2024-11-30-at-11.59.26-9.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 69,
+  "all_scores": [
+   69,
+   32
+  ],
+  "cluster_id": 394,
+  "inliers": 26,
+  "good_verified": 61,
+  "id": "27 inl26"
+ },
+ {
+  "file": "n00160.jpeg",
+  "batch": "news",
+  "w": 1170,
+  "h": 1529,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2026/11/image2.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 59,
+  "all_scores": [
+   10,
+   59
+  ],
+  "cluster_id": 306,
+  "inliers": 26,
+  "good_verified": 85,
+  "id": "28 inl26"
+ },
+ {
+  "file": "bv00306.jpg",
+  "batch": "bv",
+  "w": 768,
+  "h": 512,
+  "url": "https://barletta.gocity.it/library/media/giuseppe_schiavone.jpg",
+  "article": "https://www.barlettaviva.it/notizie/donne-vita-liberta-la-tavola-rotonda-al-casardi/",
+  "title": "“Donne, vita, libert&#224;”, la tavola rotonda al Casardi",
+  "good_matches": 55,
+  "all_scores": [
+   22,
+   55
+  ],
+  "cluster_id": 591,
+  "inliers": 26,
+  "good_verified": 54,
+  "id": "29 inl26"
+ },
+ {
+  "file": "pdf3064_p002_4_b135c34a12.jpeg",
+  "batch": "pdf",
+  "w": 1074,
+  "h": 1074,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 43,
+  "all_scores": [
+   25,
+   43
+  ],
+  "cluster_id": 131,
+  "inliers": 25,
+  "good_verified": 50,
+  "id": "30 inl25"
+ },
+ {
+  "file": "n00206.jpg",
+  "batch": "news",
+  "w": 1500,
+  "h": 1000,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2025/09/548830542_1190628773101094_7330766068527477040_n.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 44,
+  "all_scores": [
+   44,
+   34
+  ],
+  "cluster_id": 351,
+  "inliers": 24,
+  "good_verified": 66,
+  "id": "31 inl24"
+ },
+ {
+  "file": "bv00404.jpg",
+  "batch": "bv",
+  "w": 874,
+  "h": 653,
+  "url": "https://barletta.gocity.it/library/foto/2012/concerto1_(copia).jpg",
+  "article": "https://www.barlettaviva.it/notizie/il-natale-arriva-con-un-concerto-al-liceo-casardi/",
+  "title": "Il Natale arriva con un concerto al Liceo &quot;Casardi&quot;",
+  "good_matches": 43,
+  "all_scores": [
+   43,
+   35
+  ],
+  "cluster_id": 624,
+  "inliers": 24,
+  "good_verified": 48,
+  "id": "32 inl24"
+ },
+ {
+  "file": "bv00259.jpg",
+  "batch": "bv",
+  "w": 1200,
+  "h": 800,
+  "url": "https://barletta.gocity.it/library/foto/2016/whatsapp_image_2024_03_23_at_171450j.jpg",
+  "article": "https://www.barlettaviva.it/notizie/filosofia-e-sorrisi-primo-premio-per-le-studentesse-del-liceo-casardi-di-barletta-prime-tra-mille-studenti/",
+  "title": "Filosofia e sorrisi: primo premio per le studentesse del Liceo Casardi di Barletta",
+  "good_matches": 36,
+  "all_scores": [
+   20,
+   36
+  ],
+  "cluster_id": 569,
+  "inliers": 24,
+  "good_verified": 59,
+  "id": "33 inl24"
+ },
+ {
+  "file": "n00219.jpg",
+  "batch": "news",
+  "w": 1500,
+  "h": 1000,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2025/06/502424329_1101219148708724_4367889371049403414_n.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 29,
+  "all_scores": [
+   29,
+   25
+  ],
+  "cluster_id": 364,
+  "inliers": 24,
+  "good_verified": 50,
+  "id": "34 inl24"
+ },
+ {
+  "file": "n00102.jpg",
+  "batch": "news",
+  "w": 438,
+  "h": 602,
+  "url": "https://barletta.news24.city/wp-content/uploads/sites/6/2017/03/Manifesto-abitare-la-città.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 63,
+  "all_scores": [
+   6,
+   63
+  ],
+  "cluster_id": 252,
+  "inliers": 23,
+  "good_verified": 65,
+  "id": "35 inl23"
+ },
+ {
+  "file": "wp0019.jpg",
+  "batch": "wp",
+  "w": 1290,
+  "h": 912,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2025/12/Natale-e1765119088898.jpg",
+  "article": "https://www.liceocasardi.edu.it/2025/12/20/avviso-chiusura-scuola-4/natale-e1765119088898/",
+  "title": "",
+  "good_matches": 37,
+  "all_scores": [
+   37,
+   33
+  ],
+  "cluster_id": 18,
+  "inliers": 23,
+  "good_verified": 29,
+  "id": "36 inl23"
+ },
+ {
+  "file": "n00147.jpg",
+  "batch": "news",
+  "w": 1920,
+  "h": 1080,
+  "url": "https://barletta.news24.city/wp-content/uploads/sites/6/2020/01/liceo-casardi.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 50,
+  "all_scores": [
+   42,
+   50
+  ],
+  "cluster_id": 296,
+  "inliers": 22,
+  "good_verified": 65,
+  "id": "37 inl22"
+ },
+ {
+  "file": "n00316.jpeg",
+  "batch": "news",
+  "w": 4032,
+  "h": 3024,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2024/05/7-2.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 44,
+  "all_scores": [
+   16,
+   44
+  ],
+  "cluster_id": 458,
+  "inliers": 22,
+  "good_verified": 55,
+  "id": "38 inl22"
+ },
+ {
+  "file": "bv00345.jpg",
+  "batch": "bv",
+  "w": 1200,
+  "h": 800,
+  "url": "https://barletta.gocity.it/library/foto/2016/img_20220328_110228_696.jpg",
+  "article": "https://www.barlettaviva.it/notizie/liceo-musicale-casardi-il-nuovo-progetto-jazz/",
+  "title": "Liceo Musicale Casardi: il nuovo progetto jazz",
+  "good_matches": 39,
+  "all_scores": [
+   10,
+   39
+  ],
+  "cluster_id": 599,
+  "inliers": 22,
+  "good_verified": 59,
+  "id": "39 inl22"
+ },
+ {
+  "file": "n00328.jpeg",
+  "batch": "news",
+  "w": 2560,
+  "h": 1920,
+  "url": "https://barlettaweb24.it/wp-content/uploads/2024/05/5-2-scaled.jpeg",
+  "article": "",
+  "title": "",
+  "good_matches": 35,
+  "all_scores": [
+   21,
+   35
+  ],
+  "cluster_id": 451,
+  "inliers": 22,
+  "good_verified": 45,
+  "id": "40 inl22"
+ },
+ {
+  "file": "wp0041.png",
+  "batch": "wp",
+  "w": 1748,
+  "h": 1240,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2025/06/Libri-di-testo-a.s.-202526-1.png",
+  "article": "https://www.liceocasardi.edu.it/2025/06/20/libri-di-testo-a-s-2025-2026/libri-di-testo-a-s-202526-2/",
+  "title": "",
+  "good_matches": 62,
+  "all_scores": [
+   62,
+   37
+  ],
+  "cluster_id": 38,
+  "inliers": 21,
+  "good_verified": 57,
+  "id": "41 inl21"
+ },
+ {
+  "file": "wp0042.png",
+  "batch": "wp",
+  "w": 1748,
+  "h": 1240,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2025/06/Libri-di-testo-a.s.-202526.png",
+  "article": "https://www.liceocasardi.edu.it/2025/06/20/libri-di-testo-a-s-2025-2026/libri-di-testo-a-s-202526/",
+  "title": "",
+  "good_matches": 62,
+  "all_scores": [
+   62,
+   37
+  ],
+  "cluster_id": 38,
+  "inliers": 21,
+  "good_verified": 57,
+  "id": "42 inl21"
+ },
+ {
+  "file": "wp0112.jpg",
+  "batch": "wp",
+  "w": 1475,
+  "h": 758,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2023/06/Pegaso15.jpg",
+  "article": "https://www.liceocasardi.edu.it/pegaso15/",
+  "title": "",
+  "good_matches": 49,
+  "all_scores": [
+   7,
+   49
+  ],
+  "cluster_id": 101,
+  "inliers": 21,
+  "good_verified": 69,
+  "id": "43 inl21"
+ },
+ {
+  "file": "bv00570.jpg",
+  "batch": "bv",
+  "w": 874,
+  "h": 582,
+  "url": "https://barletta.gocity.it/library/foto/saggioconclusivolems_(24).jpg",
+  "article": "https://www.barlettaviva.it/notizie/piccoli-grandi-talenti-premiati-al-liceo-casardi/",
+  "title": "Piccoli grandi talenti premiati al Liceo “Casardi”",
+  "good_matches": 46,
+  "all_scores": [
+   4,
+   46
+  ],
+  "cluster_id": 764,
+  "inliers": 21,
+  "good_verified": 42,
+  "id": "44 inl21"
+ },
+ {
+  "file": "pdf3064_p001_179_6fe5c550f6.jpeg",
+  "batch": "pdf",
+  "w": 1098,
+  "h": 2158,
+  "url": "",
+  "article": "",
+  "title": "",
+  "good_matches": 41,
+  "all_scores": [
+   17,
+   41
+  ],
+  "cluster_id": 129,
+  "inliers": 21,
+  "good_verified": 88,
+  "id": "45 inl21"
+ },
+ {
+  "file": "bv00301.jpg",
+  "batch": "bv",
+  "w": 900,
+  "h": 1200,
+  "url": "https://barletta.gocity.it/library/foto/2016/whatsapp_image_2023_04_14_at_133627j.jpg",
+  "article": "https://www.barlettaviva.it/notizie/vento-forte-cede-un-rivestimento-dalle-mura-del-liceo-casardi/",
+  "title": "Vento forte, cede un rivestimento dalle mura del liceo &quot;Casardi&quot;",
+  "good_matches": 30,
+  "all_scores": [
+   30,
+   21
+  ],
+  "cluster_id": 588,
+  "inliers": 21,
+  "good_verified": 40,
+  "id": "46 inl21"
+ },
+ {
+  "file": "wp0176.jpg",
+  "batch": "wp",
+  "w": 212,
+  "h": 300,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2024/04/LOCANDINA_OBIETTIVI_COBAS_SCUOLA-212x300.jpg",
+  "article": "",
+  "title": "",
+  "good_matches": 35,
+  "all_scores": [
+   10,
+   35
+  ],
+  "cluster_id": 71,
+  "inliers": 20,
+  "good_verified": 41,
+  "id": "47 inl20"
+ },
+ {
+  "file": "wp0102.jpeg",
+  "batch": "wp",
+  "w": 1064,
+  "h": 1600,
+  "url": "https://www.liceocasardi.edu.it/wp-content/uploads/2023/11/Italo-Calvino_I-giovani-e-la-lezione-del-codice-plurale-della-letteratura_-di-G.-Lagrasta.jpeg",
+  "article": "https://www.liceocasardi.edu.it/2023/11/30/omaggio-a-italo-calvino-a-100-anni-dalla-nascita/italo-calvino_i-giovani-e-la-lezione-del-codice-plurale-della-letteratura_-di-g-lagrasta/",
+  "title": "",
+  "good_matches": 28,
+  "all_scores": [
+   7,
+   28
+  ],
+  "cluster_id": 93,
+  "inliers": 20,
+  "good_verified": 29,
+  "id": "48 inl20"
+ }
+]

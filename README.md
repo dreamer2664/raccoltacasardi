@@ -13,7 +13,7 @@ Archivio investigativo di fotografie, planimetrie e documentazione architettonic
 | `04_PLANIMETRIE/` | Planimetrie, piani di evacuazione, documenti architettonici |
 | `05_VIDEO/` | Video e fotogrammi estratti (provenienza e timestamp registrati) |
 | `06_MATERIALE_STORICO/` | Fotografie e documenti storici |
-| `07_NON_CLASSIFICATO/` | Materiale pertinente ma non attribuibile a una sede |
+| `07_NON_CLASSIFICATO/` | 240 immagini con contesto Casardi ma **non verificate** come Via d'Aragona (non conteggiate come foto della sede) |
 | `08_REPORT/` | Report di ricerca, dossier di ricostruzione, opportunità residue |
 | `99_WORK/` | Area di lavoro temporanea (esclusa dal versioning tramite `.gitignore`) |
 
@@ -26,6 +26,13 @@ I livelli di affidabilità della localizzazione sono **ALTA / MEDIA / BASSA / SC
 ## Duplicati
 
 Il rilevamento usa hash SHA-256 (duplicati esatti) e hashing percettivo (copie ridimensionate/ricomposte). Viene conservata la copia di qualità maggiore; le fonti alternative sono registrate nel database. Angolazioni diverse dello stesso ambiente non sono duplicati.
+
+## conteggi correnti
+
+- File immagine scaricati e verificati: 1.236; cluster unici: 997.
+- Record in `00_MASTER_INDEX/images.csv`: **315** (75 sede centrale, 240 non classificati).
+- Immagini ALTA per la sede centrale: **29**. La soglia di 500 non è stata raggiunta: vedi `08_REPORT/research_report.md`.
+- Riferimenti autoritativi della facciata: `00_MASTER_INDEX/REFERENZE_UTENTE/`.
 
 ## Nota sulle credenziali
 
