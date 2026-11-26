@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Reopen every delivered 3D mesh and report geometry counts and bounds."""
+"""Reopen every delivered 3D mesh and report geometry counts and bounds.
+
+Also verifies that the textured facade has its OBJ material and texture PNG.
+"""
 from pathlib import Path
 import trimesh
 
@@ -14,3 +17,9 @@ for path in sorted(SKETCH.glob("*.glb")):
     lo, hi = scene.bounds
     print(f"{path.name}: {len(parts)} geometries, {triangles} triangles, "
           f"bounds {lo.round(1).tolist()} -> {hi.round(1).tolist()}, OBJ present")
+    if "photo_textured" in path.name:
+        mtl = path.with_suffix(".mtl")
+        tex = SKETCH / "material_0.png"
+        assert mtl.is_file() and tex.is_file(), "textured OBJ missing MTL or PNG"
+        assert "map_Kd material_0.png" in mtl.read_text(encoding="utf-8")
+        print("  textured OBJ: MTL and material_0.png present")

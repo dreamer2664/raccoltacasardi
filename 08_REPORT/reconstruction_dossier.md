@@ -22,7 +22,7 @@ Dettagli e match: `08_REPORT/model_consistency_check.md`.
 
 ## Architettura verificata (interni, parziale)
 
-- **Laboratorio informatico**: banchi blu con monitor disposti a file, ampie finestre (CAS-0062/0063: in realtà una sola vista, due crop quasi identici).
+- **Laboratorio informatico**: tavolo/blocco rotondo blu con laptop e sedie blu, pareti divisorie scure, schermo di proiezione (CAS-0062/0063: una sola vista, due crop quasi identici). La vecchia ipotesi di banchi in file è stata scartata come non conforme alla foto.
 - **Sala interna** (CAS-0074): tre finestre alte lungo una parete, tavolo rettangolare, pareti chiare.
 
 ## Rapporti geometrici usati negli schizzi
@@ -41,13 +41,13 @@ Le quote sono **rapporti**, non metri. Nessuna planimetria affidabile è disponi
 
 ## Modelli 3D reali prodotti (GLB/OBJ)
 
-La consegna 3D è costituita da mesh con geometria, generate da `01_SEDE_CENTRALE/SKETCH_3D/build_models.py`:
+La consegna 3D è costituita da mesh con geometria:
 
-- `facade_verified_front_plus_nominal_depth.glb/.obj` — facciata verificata con profondità **nominale, non misurata**;
-- `facade_verified_front_plane.glb/.obj` — solo il fronte verificato, senza spessore;
-- `interior_lab_hypothesis.glb/.obj` e `interior_hall_hypothesis.glb/.obj` — due ambienti **ipotetici**, separati e non collegati alla facciata.
+- `facade_photo_textured.glb` (con texture incorporata) e `.obj`/`.mtl`/`material_0.png` — facciata fototexturizzata dalla foto registrata CAS-0021; profondità **nominale, non misurata**. Generate da `01_SEDE_CENTRALE/SKETCH_3D/build_photo_facade.py`.
+- `interior_lab_hypothesis.glb/.obj` — tavolo rotondo, laptop e sedie blu, schermo; **ipotesi** da CAS-0062/0063.
+- `interior_hall_hypothesis.glb/.obj` — aula per orchestra con finestre alte, lavagna, sedie e leggii; **ipotesi** da CAS-0074. Generate da `01_SEDE_CENTRALE/SKETCH_3D/build_models.py`.
 
-L'anteprima `facade_3d_preview.png` mostra il fronte da −Y (la vista da +Y è il retro cieco e non è la facciata di riferimento). Coordinate, rapporti U, conteggi e limiti: `08_REPORT/mesh_3d_manifest.md`.
+Le anteprime `facade_photo_textured_front.png` e `_3q.png` mostrano il fronte da −Y e una vista obliqua (da +Y si vede solo il retro cieco). Coordinate, rapporti U, conteggi e limiti: `08_REPORT/mesh_3d_manifest.md`. I precedenti modelli schematici a scatole sono stati rimossi.
 
 ## Diagrammi SVG di supporto (non sostituiscono le mesh)
 

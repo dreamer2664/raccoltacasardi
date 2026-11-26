@@ -1,27 +1,42 @@
 # Manifesto dei modelli 3D reali — Liceo Casardi, Via d'Aragona
 
-Data: 2026-11-26. I file seguenti sono **mesh 3D reali** (geometria indicizzata in GLB 2.0 e OBJ), non disegni vettoriali. Gli SVG in `01_SEDE_CENTRALE/SKETCH_3D/` restano soltanto diagrammi di supporto.
+Aggiornato il 2026-11-26 dopo la revisione richiesta dall'utente (“orribili”: modelli schematici sostituiti). I file seguenti sono **mesh 3D reali** con geometria indicizzata, non disegni vettoriali. Gli SVG restano solo diagrammi di supporto.
 
-| File GLB / OBJ | Contenuto | Stato dell'evidenza |
+## Modello primario: facciata fototexturizzata
+
+| File | Contenuto | Evidenza e limiti |
 |---|---|---|
-| `facade_verified_front_plus_nominal_depth.glb` / `.obj` | 39 geometrie, 484 triangoli. Fronte della facciata (pilastri, ali, fascia rossa, finestre, balcone, bandiere, portale, targa, gradini) con spessore nominale. | Elementi frontali osservati in almeno due viste; **profondità D = 120 unità non verificata**, così come il profilo della copertura. |
-| `facade_verified_front_plane.glb` / `.obj` | 36 geometrie, 448 triangoli. Lo stesso fronte ridotto a un piano quasi bidimensionale, senza spessore e gradini. | Solo elementi frontali verificati; utile come base minima, non come ricostruzione dell'edificio. |
-| `interior_lab_hypothesis.glb` / `.obj` | 19 geometrie, 228 triangoli. Laboratorio: tre pareti, finestre, file di banchi e monitor. | **Ipotesi**: ispirata a CAS-0062/0063 (due crop della stessa foto). Dimensioni, numero di postazioni e posizionamento non verificati. |
-| `interior_hall_hypothesis.glb` / `.obj` | 21 geometrie, 252 triangoli. Sala: tre pareti, tre finestre, tavolo e sedie. | **Ipotesi**: ispirata a CAS-0074. Dimensioni, arredi e collegamenti con il resto dell'edificio non verificati. |
+| `01_SEDE_CENTRALE/SKETCH_3D/facade_photo_textured.glb` | 15 geometrie, mesh GLB 2.0 con texture **incorporata** (4,3 MB). Fronte della facciata ricostruito come sette quadri fototexturizzati più volumi laterali, pilastri in rilievo, campata incassata, architrave, tetto e gradini. | La texture è la foto registrata `00_MASTER_INDEX/EVIDENZE_FACCIATA/n00047.jpg` (= CAS-0021, 110 inlier contro la foto utente). La **profondità nominale D = 120 unità non è verificata**; il retro è una superficie cieca, non una ricostruzione. |
+| `.obj` + `.mtl` + `material_0.png` | Stesso modello in formato OBJ con materiale e texture esterna. | Da usare come coppia `.obj`/`.mtl`/`.png`: il solo OBJ non contiene la texture. |
+| `facade_photo_textured_front.png` / `_3q.png` | Anteprime dal fronte verificato (−Y) e da tre quarti. | Render di controllo, non fotografie. La vista da +Y mostra il retro cieco e non è la facciata di riferimento. |
+
+La facciata è stata ricostruita **sulla base dell'immagine**, non con forme inventate: pilastri in pietra convergenti, ali con finestre e fascia rossa, balcone con bandiere, portale con targa e gradini sono tutti visibili nella foto usata come texture. Alberi e cielo presenti nella texture appartengono alla foto sorgente e **non** sono geometria 3D; sono dichiarati come tale.
+
+## Modelli interni (ipotesi esplicite)
+
+| File | Contenuto | Evidenza e limiti |
+|---|---|---|
+| `interior_lab_hypothesis.glb/.obj` + `interior_lab_preview.png` | 75 geometrie, 1.388 triangoli. Tavolo rotondo blu con laptop, sedie blu, pareti divisorie scure con montanti chiari, schermo di proiezione, secondo tavolo parziale. | Ispirato a CAS-0062/0063 (due crop della **stessa** foto). La foto precede il modello: file, dimensioni e numero di postazioni sono **ipotesi**; un solo riferimento non dimostra la pianta. |
+| `interior_hall_hypothesis.glb/.obj` + `interior_hall_preview.png` | 109 geometrie, 1.308 triangoli. Aula per prove orchestrali: finestre alte a più riquadri, lavagna, armadi, file di sedie e leggii, altoparlanti. | Ispirato a CAS-0074. **Ipotesi**: la foto mostra una prova d'orchestra, non una planimetria. Nessun collegamento con la facciata o con il laboratorio è assertito. |
+
+I precedenti modelli schematici (facciata a scatole e moduli interni a file di banchi rettangolari) sono stati **rimossi**: furono giudicati inadeguati e il laboratorio, in particolare, non corrispondeva alla foto accettata (tavolo rotondo, non file di banchi).
 
 ## Coordinate e unità
 
-- `X` = orizzontale, `Z` = verticale, `Y` = profondità; **il fronte verificato guarda verso −Y**.
-- `U` = larghezza della campata centrale = 100 unità del modello. Non esistono misure in metri: tutti i rapporti derivano dalle foto, non da planimetrie.
-- La targa e le scritte sono rappresentate come geometria semplificata: il testo leggibile nelle foto non è stato ricostruito come caratteri tipografici.
+- `X` = orizzontale, `Z` = verticale, `Y` = profondità; il fronte verificato guarda verso `−Y`.
+- `U` = larghezza della campata centrale = 100 unità del modello. Nessuna misura in metri: la foto non fornisce scala assoluta.
+- `D = 120` è un valore **nominale dichiarato**, usato solo per dare spessore al modello. Non è una misura dell'edificio.
 
-## Verifica tecnica
+## Rigenerazione e verifica
 
-- Generazione: `01_SEDE_CENTRALE/SKETCH_3D/build_models.py` (trimesh + shapely/mapbox_earcut).
-- Riapertura e conteggio: `python3 99_WORK/verify_meshes.py`; tutti i GLB si caricano, hanno triangoli e un OBJ compagno.
-- Anteprima `facade_3d_preview.png`: proiezione ortografica dal fronte (**−Y**, `yaw=0`, `pitch=0`), non dal retro. È una verifica visiva, non una foto.
-- Le due mesh interne **non sono agganciate** alla facciata: non esiste evidenza che giungano a quel piano o a quegli ambienti.
+```bash
+python3 01_SEDE_CENTRALE/SKETCH_3D/build_photo_facade.py
+python3 01_SEDE_CENTRALE/SKETCH_3D/build_models.py
+python3 99_WORK/verify_meshes.py
+```
+
+`verify_meshes.py` riapre tutti i GLB, verifica triangoli, compagni OBJ e, per la facciata, presenza di MTL e texture PNG.
 
 ## Limiti dichiarati
 
-Non sono ricostruiti: retro dell'edificio, copertura reale, scale, pianerottoli, uffici, servizi, impianti, Aula Magna verificata. Nessuna profondità, quota assoluta o collegamento interno è presentato come dato acquisito. La soglia delle 500 fotografie qualificate resta non raggiunta (315 record in archivio, 10 attribuiti alla sede centrale).
+Non sono ricostruiti: retro reale, copertura verificata, scale, pianerottoli, uffici, servizi, impianti, Aula Magna verificata, true planimetrie. Nessuna profondità, quota assoluta o collegamento interno è presentato come dato acquisito. La soglia delle 500 fotografie qualificate resta non raggiunta (315 record, 10 attribuiti alla sede centrale).

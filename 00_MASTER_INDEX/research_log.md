@@ -58,6 +58,12 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 
 ## 2026-11-26 — Terza fase: mesh 3D reali e indice sincronizzato
 
-- Su richiesta dell'utente (“Veri 3d, non SVG”) sono state generate **mesh GLB/OBJ reali** con geometria: due varianti della facciata verificata e due moduli interni ipotetici, più anteprima dal fronte. `build_models.py` le ricostruisce; `99_WORK/verify_meshes.py` le riapre e verifica triangoli/OBJ.
+- Su richiesta dell'utente (“Veri 3d, non SVG”) sono state generate **mesh GLB/OBJ reali** con geometria. `99_WORK/verify_meshes.py` le riapre e verifica triangoli, OBJ, MTL e texture.
 - La profondità della facciata e tutti i moduli interni restano dichiarati **non verificati/ipotetici**; non sono stati inventati collegamenti o ambienti aggiuntivi. Manifesto: `08_REPORT/mesh_3d_manifest.md`.
 - `images.md` è stato rigenerato da `images.csv` (315 record) con `99_WORK/rebuild_index_md.py`: il file era rimasto stale dopo lo spostamento dei 65 immagini non verificabili.
+
+## 2026-11-26 — Quarta fase: revisione dei modelli giudicati inadeguati
+
+- L'utente ha giudicato i modelli schematici “orribili”: sono stati **rimossi** e sostituiti da una facciata fototexturizzata (`build_photo_facade.py`, GLB con texture incorporata + OBJ/MTL/PNG) con anteprime dal fronte e da tre quarti.
+- Confronto diretto con CAS-0062/0063 ha mostrato che l'ipotesi precedente del laboratorio (banchi in file) era **errata**: il modello è stato ricostruito con tavolo rotondo blu, laptop, sedie e schermo. Anche CAS-0074 è stato ricontrollato: aula per prove orchestrali con finestre alte, lavagna, sedie e leggii, non un tavolo rettangolare.
+- Profondità e dimensioni restano ipotetiche; manifesto aggiornato in `08_REPORT/mesh_3d_manifest.md`.

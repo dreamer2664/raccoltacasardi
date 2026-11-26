@@ -33,7 +33,7 @@ Il rilevamento usa hash SHA-256 (duplicati esatti) e hashing percettivo (copie r
 - Record in `00_MASTER_INDEX/images.csv`: **315** (10 sede centrale verificata, 305 non classificati).
 - Immagini ALTA per la sede centrale: **9**. La soglia di 500 non è stata raggiunta: vedi `08_REPORT/research_report.md`.
 - Riferimenti autoritativi della facciata: `00_MASTER_INDEX/REFERENZE_UTENTE/`; altre viste registrate in `00_MASTER_INDEX/EVIDENZE_FACCIATA/`.
-- **Modelli 3D reali** (mesh GLB/OBJ, non SVG): `01_SEDE_CENTRALE/SKETCH_3D/`; elenco, coordinate e limiti in `08_REPORT/mesh_3d_manifest.md`. La facciata usa solo elementi verificati; profondità e interni sono dichiarati ipotetici. Gli SVG rimangono diagrammi di supporto; controllo di coerenza: `08_REPORT/model_consistency_check.md`.
+- **Modelli 3D reali** (mesh GLB/OBJ, non SVG): `01_SEDE_CENTRALE/SKETCH_3D/`. Modello primario: facciata fototexturizzata dalla foto registrata CAS-0021; interni ricostruiti da CAS-0062/0063 e CAS-0074. Elenco, coordinate e limiti in `08_REPORT/mesh_3d_manifest.md`; profondità e dimensioni interne restano ipotetiche. Gli SVG sono solo diagrammi di supporto.
 
 ## Nota sulle credenziali
 
