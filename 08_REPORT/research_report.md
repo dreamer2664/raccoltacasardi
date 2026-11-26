@@ -71,4 +71,5 @@ L'utente ha indicato che le immagini provenienti dalla ricerca `liceo_casardi_au
 4. Nessun video è stato scaricato: non è stato possibile verificare un tool affidabile per il download nel sandbox; i fotogrammi non sono quindi conteggiati.
 5. La maggior parte del materiale giornalistico è costituito da foto di eventi con persone, utili solo parzialmente per la ricostruzione architettonica.
 6. **Il risultato è molto al di sotto della soglia richiesta**: non viene dichiarato completato.
-7. Verifica stretta successiva: molte immagini precedentemente classificate ALTA erano locandine, grafiche o edifici diversi; sono state spostate in `07_NON_CLASSIFICATO` e gli schizzi usano solo elementi comuni a più viste (vedi `model_consistency_check.md`).
+7. Verifica stretta successiva: molte immagini precedentemente classificate ALTA erano locandine, grafiche o edifici diversi; sono state spostate in `07_NON_CLASSIFICATO` e schizzi/mesh usano solo elementi comuni a più viste (vedi `model_consistency_check.md`).
+8. Le mesh 3D consegnate sono geometria reale ma la facciata ha profondità nominale non misurata e gli interni sono ipotesi: `08_REPORT/mesh_3d_manifest.md`. Nessuna ricostruzione 3D può essere considerata una planimetria verificata.

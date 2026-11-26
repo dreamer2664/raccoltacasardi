@@ -39,7 +39,17 @@ Modulo U = larghezza della campata centrale fra i pilastri.
 
 Le quote sono **rapporti**, non metri. Nessuna planimetria affidabile è disponibile.
 
-## Schizzi prodotti
+## Modelli 3D reali prodotti (GLB/OBJ)
+
+La consegna 3D è costituita da mesh con geometria, generate da `01_SEDE_CENTRALE/SKETCH_3D/build_models.py`:
+
+- `facade_verified_front_plus_nominal_depth.glb/.obj` — facciata verificata con profondità **nominale, non misurata**;
+- `facade_verified_front_plane.glb/.obj` — solo il fronte verificato, senza spessore;
+- `interior_lab_hypothesis.glb/.obj` e `interior_hall_hypothesis.glb/.obj` — due ambienti **ipotetici**, separati e non collegati alla facciata.
+
+L'anteprima `facade_3d_preview.png` mostra il fronte da −Y (la vista da +Y è il retro cieco e non è la facciata di riferimento). Coordinate, rapporti U, conteggi e limiti: `08_REPORT/mesh_3d_manifest.md`.
+
+## Diagrammi SVG di supporto (non sostituiscono le mesh)
 
 - `01_SEDE_CENTRALE/SKETCH_3D/facade_elevation.svg` — elevazione frontale, elementi verificati in nero, incognite in rosso tratteggiato.
 - `01_SEDE_CENTRALE/SKETCH_3D/massing_isometric.svg` — massa isometrica; la profondità è dichiarata non nota.

@@ -1,6 +1,6 @@
 # Verifica di coerenza degli schizzi 3D
 
-Data: 2026-11-26. Oggetto: escludere che gli schizzi “rimettano insieme” immagini di edifici diversi.
+Data: 2026-11-26. Oggetto: escludere che schizzi e modelli 3D “rimettano insieme” immagini di edifici diversi.
 
 ## Evidenze usate (solo facciata/ingresso della sede di Via d'Aragona)
 
@@ -48,4 +48,8 @@ Le immagini E1, E3, E4 e CAS-0058 sono quindi riconducibili allo stesso piano di
 
 ## Conclusione
 
-Gli schizzi `01_SEDE_CENTRALE/SKETCH_3D/facade_elevation.svg` e `massing_isometric.svg` usano esclusivamente gli elementi della tabella “osservati in almeno due viste”. Le quote riportate sono **rapporti** (modulo U), non misure assolute. La massa laterale è tratteggiata in rosso proprio per impedire che venga interpretata come dato acquisito.
+I diagrammi SVG `01_SEDE_CENTRALE/SKETCH_3D/facade_elevation.svg` e `massing_isometric.svg` usano esclusivamente gli elementi della tabella “osservati in almeno due viste”. Le quote riportate sono **rapporti** (modulo U), non misure assolute. La massa laterale è tratteggiata in rosso proprio per impedire che venga interpretata come dato acquisito.
+
+## Dalle evidenze alle mesh 3D
+
+Su questa stessa base sono state costruite **mesh 3D reali** in GLB/OBJ (`build_models.py`), non semplici SVG: la facciata verificata è ricostruita come geometria con fronte rivolto verso −Y; la sua profondità nominale è dichiarata non verificata. I due moduli interni sono mesh separate ed esplicitamente ipotetiche, non collegate alla facciata. L'anteprima `facade_3d_preview.png` è stata corretta per mostrare il fronte verificato e non il retro cieco. Dettagli e verifica tecnica: `08_REPORT/mesh_3d_manifest.md`.

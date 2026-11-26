@@ -13,7 +13,7 @@ Archivio investigativo di fotografie, planimetrie e documentazione architettonic
 | `04_PLANIMETRIE/` | Planimetrie, piani di evacuazione, documenti architettonici |
 | `05_VIDEO/` | Video e fotogrammi estratti (provenienza e timestamp registrati) |
 | `06_MATERIALE_STORICO/` | Fotografie e documenti storici |
-| `07_NON_CLASSIFICATO/` | 240 immagini con contesto Casardi ma **non verificate** come Via d'Aragona (non conteggiate come foto della sede) |
+| `07_NON_CLASSIFICATO/` | 305 immagini con contesto Casardi ma **non verificate** come Via d'Aragona (non conteggiate come foto della sede) |
 | `08_REPORT/` | Report di ricerca, dossier di ricostruzione, opportunità residue |
 | `99_WORK/` | Area di lavoro temporanea (esclusa dal versioning tramite `.gitignore`) |
 
@@ -33,7 +33,7 @@ Il rilevamento usa hash SHA-256 (duplicati esatti) e hashing percettivo (copie r
 - Record in `00_MASTER_INDEX/images.csv`: **315** (10 sede centrale verificata, 305 non classificati).
 - Immagini ALTA per la sede centrale: **9**. La soglia di 500 non è stata raggiunta: vedi `08_REPORT/research_report.md`.
 - Riferimenti autoritativi della facciata: `00_MASTER_INDEX/REFERENZE_UTENTE/`; altre viste registrate in `00_MASTER_INDEX/EVIDENZE_FACCIATA/`.
-- Schizzi 3D verificati: `01_SEDE_CENTRALE/SKETCH_3D/`; controllo di coerenza: `08_REPORT/model_consistency_check.md`.
+- **Modelli 3D reali** (mesh GLB/OBJ, non SVG): `01_SEDE_CENTRALE/SKETCH_3D/`; elenco, coordinate e limiti in `08_REPORT/mesh_3d_manifest.md`. La facciata usa solo elementi verificati; profondità e interni sono dichiarati ipotetici. Gli SVG rimangono diagrammi di supporto; controllo di coerenza: `08_REPORT/model_consistency_check.md`.
 
 ## Nota sulle credenziali
 

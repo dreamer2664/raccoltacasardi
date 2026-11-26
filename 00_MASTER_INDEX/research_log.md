@@ -43,7 +43,7 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 - Social network: accessibili solo tramite indicizzazione; nessun bypass.
 - `git-lfs`: non installato; nessun file LFS.
 - Video: nessun download verificato; 0 fotogrammi.
-- Soglia 500 fotografie qualificate: **non raggiunta** (29 ALTA, 75 attribuite alla sede centrale).
+- Soglia 500 fotografie qualificate: **non raggiunta** (9 ALTA, 10 attribuite alla sede centrale allo stato attuale della verifica stretta).
 
 ## 2026-11-26 — Seconda fase: schizzi e verifica stretta
 
@@ -55,3 +55,9 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 - Verifica visiva rigorosa: 65 immagini precedentemente in sede centrale (locandine, cantieri di altri edifici, grafiche) spostate in `07_NON_CLASSIFICATO`. Sede centrale: 10 immagini, 9 ALTA.
 - Prodotti tre schizzi SVG in `01_SEDE_CENTRALE/SKETCH_3D/` e il controllo di coerenza `08_REPORT/model_consistency_check.md`.
 - Probe round 2: 7 query mirate (`facciata liceo casardi`, `via d'aragona`, `ristrutturazione atrio soffitto`, `planimetria piani`, `aula magna`, `laboratori`) su BarlettaViva: 0 articoli nuovi, 10 URL ma solo logo/favicon. Sito ufficiale: `posts?search=atrio` 1 risultato noto, `laboratorio` 2 noti, `media?search=facciata|planimetria` 0. Nessun contributo nuovo.
+
+## 2026-11-26 — Terza fase: mesh 3D reali e indice sincronizzato
+
+- Su richiesta dell'utente (“Veri 3d, non SVG”) sono state generate **mesh GLB/OBJ reali** con geometria: due varianti della facciata verificata e due moduli interni ipotetici, più anteprima dal fronte. `build_models.py` le ricostruisce; `99_WORK/verify_meshes.py` le riapre e verifica triangoli/OBJ.
+- La profondità della facciata e tutti i moduli interni restano dichiarati **non verificati/ipotetici**; non sono stati inventati collegamenti o ambienti aggiuntivi. Manifesto: `08_REPORT/mesh_3d_manifest.md`.
+- `images.md` è stato rigenerato da `images.csv` (315 record) con `99_WORK/rebuild_index_md.py`: il file era rimasto stale dopo lo spostamento dei 65 immagini non verificabili.
