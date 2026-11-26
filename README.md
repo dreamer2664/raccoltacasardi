@@ -30,9 +30,10 @@ Il rilevamento usa hash SHA-256 (duplicati esatti) e hashing percettivo (copie r
 ## conteggi correnti
 
 - File immagine scaricati e verificati: 1.236; cluster unici: 997.
-- Record in `00_MASTER_INDEX/images.csv`: **315** (75 sede centrale, 240 non classificati).
-- Immagini ALTA per la sede centrale: **29**. La soglia di 500 non è stata raggiunta: vedi `08_REPORT/research_report.md`.
-- Riferimenti autoritativi della facciata: `00_MASTER_INDEX/REFERENZE_UTENTE/`.
+- Record in `00_MASTER_INDEX/images.csv`: **315** (10 sede centrale verificata, 305 non classificati).
+- Immagini ALTA per la sede centrale: **9**. La soglia di 500 non è stata raggiunta: vedi `08_REPORT/research_report.md`.
+- Riferimenti autoritativi della facciata: `00_MASTER_INDEX/REFERENZE_UTENTE/`; altre viste registrate in `00_MASTER_INDEX/EVIDENZE_FACCIATA/`.
+- Schizzi 3D verificati: `01_SEDE_CENTRALE/SKETCH_3D/`; controllo di coerenza: `08_REPORT/model_consistency_check.md`.
 
 ## Nota sulle credenziali
 

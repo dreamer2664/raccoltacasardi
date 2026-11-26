@@ -10,16 +10,16 @@ Stato: **ricerca in corso, soglia dei 500 NON raggiunta**. Data: 2026-11-26.
 | Immagini uniche dopo hash SHA-256 | 1.156 |
 | Cluster unici dopo hashing percettivo (pHash/dHash 16×16, soglia 6) | 997 |
 | Record immagini registrati in `images.csv` | **315** |
-| — di cui sede centrale Via d'Aragona | **75** |
-| — di cui non classificati / provenienza da verificare | **240** |
-| — di cui Monastero San Ruggero | 0 (2 candidati scartati per insufficiente attribuzione) |
+| — di cui sede centrale Via d'Aragona (verifica stretta) | **10** |
+| — di cui non classificati / provenienza da verificare | **305** |
+| — di cui Monastero San Ruggero | 0 |
 | — di cui Via Botticelli | 0 |
-| Immagini **ALTA** (verificate contro le foto di riferimento o presenti in documentazione ufficiale Casardi) | **29** |
-| Immagini **MEDIA** (contesto forte, edificio non verificato visivamente) | 286 |
+| Immagini **ALTA** (verificate contro le foto di riferimento o presenti in documentazione ufficiale Casardi) | **9** |
+| Immagini **MEDIA** (contesto forte, edificio non verificato visivamente) | 306 |
 | Fotogrammi video estratti | 0 |
 | Planimetrie recuperate | 0 (vedi limitazioni) |
 
-**Conclusione: 29 fotografie qualificate con affidabilità ALTA per la sede centrale, 75 immagini totali attribuite alla sede centrale con ALTA/MEDIA. La soglia minima di 500 fotografie qualificate non è stata raggiunta.**
+**Conclusione: 9 fotografie qualificate con affidabilità ALTA per la sede centrale, 10 immagini totali attribuite alla sede centrale. La soglia minima di 500 fotografie qualificate non è stata raggiunta.**
 
 ## Correzione ricevuta dall'utente
 
@@ -54,7 +54,7 @@ L'utente ha indicato che le immagini provenienti dalla ricerca `liceo_casardi_au
 
 - Per piattaforma: BarlettaViva 194, BarlettaViva (crawl categorie) 8, news aggregate 98, PDF ufficiali 12, sito ufficiale 12 (vedi `images.csv`).
 - Per anno di pubblicazione: 2010: 81, 2025: 77, 2024: 46, 2011: 44, 2026: 39, 2023: 11, 2016: 10, altri 17, non datati 5.
-- Per ambiente (sede centrale): Interni non identificati 46, Aule 16, Esterni 14, Aula Magna 4, Biblioteca 1, Corridoi 1, Laboratori 1.
+- Per ambiente (sede centrale, 10 immagini): Esterni 2, Ingressi 5, Laboratori 2, Aule 1.
 
 ## Duplicati
 
@@ -71,3 +71,4 @@ L'utente ha indicato che le immagini provenienti dalla ricerca `liceo_casardi_au
 4. Nessun video è stato scaricato: non è stato possibile verificare un tool affidabile per il download nel sandbox; i fotogrammi non sono quindi conteggiati.
 5. La maggior parte del materiale giornalistico è costituito da foto di eventi con persone, utili solo parzialmente per la ricostruzione architettonica.
 6. **Il risultato è molto al di sotto della soglia richiesta**: non viene dichiarato completato.
+7. Verifica stretta successiva: molte immagini precedentemente classificate ALTA erano locandine, grafiche o edifici diversi; sono state spostate in `07_NON_CLASSIFICATO` e gli schizzi usano solo elementi comuni a più viste (vedi `model_consistency_check.md`).

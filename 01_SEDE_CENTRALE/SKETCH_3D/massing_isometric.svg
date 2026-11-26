@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" width="1100" height="720">
+  <defs>
+    <style>
+      .v{fill:none;stroke:#1f2937;stroke-width:2.2}
+      .s{fill:none;stroke:#1f2937;stroke-width:1.2}
+      .u{fill:none;stroke:#dc2626;stroke-width:2;stroke-dasharray:8 6}
+      .stone{fill:#e7e5e4} .wall{fill:#f5ecd9} .roof{fill:#f1f5f9}
+      .lbl{font:13px sans-serif;fill:#111827} .small{font:11px sans-serif;fill:#4b5563}
+      .title{font:bold 22px sans-serif;fill:#111827} .note{font:12px sans-serif;fill:#b91c1c}
+    </style>
+  </defs>
+  <rect width="1100" height="720" fill="#fff"/>
+  <text x="40" y="38" class="title">Schizzo di massa —.versione isometrica</text>
+  <text x="40" y="60" class="small">Fronte ricostruito dalle evidenze E1–E6; profondità e retro NON verificati</text>
+
+  <!-- roof plane (unverified depth) -->
+  <polygon points="80,322 674,322 864,227 270,227" class="roof u"/>
+  <!-- right side elevation (unverified depth) -->
+  <polygon points="674,322 864,227 864,505 674,600" class="wall u"/>
+
+  <!-- front face: wings and piers -->
+  <rect x="80" y="322" width="88" height="278" class="wall s"/>
+  <rect x="586" y="322" width="88" height="278" class="wall s"/>
+  <rect x="168" y="281" width="154" height="319" class="stone v"/>
+  <rect x="432" y="281" width="154" height="319" class="stone v"/>
+  <rect x="322" y="322" width="110" height="278" fill="#e7e5e4" stroke="#1f2937" stroke-width="1.2"/>
+
+  <!-- pier caps -->
+  <path d="M168 281 Q168 264 187 264 L304 264 Q322 264 322 281 Z" class="stone v"/>
+  <path d="M432 281 Q432 264 451 264 L584 264 Q586 264 586 281 Z" class="stone v"/>
+
+  <!-- red fascia -->
+  <rect x="80" y="322" width="88" height="20" fill="#a83232" opacity=".75"/>
+  <rect x="586" y="322" width="88" height="20" fill="#a83232" opacity=".75"/>
+  <line x1="80" y1="316" x2="674" y2="316" stroke="#374151" stroke-width="6"/>
+
+  <!-- central balcony and door -->
+  <rect x="344" y="354" width="66" height="50" fill="#dbeafe" stroke="#1f2937" stroke-width="1.2"/>
+  <line x1="336" y1="404" x2="418" y2="404" stroke="#1f2937" stroke-width="3"/>
+  <rect x="344" y="470" width="66" height="130" fill="#5b3a29" stroke="#1f2937" stroke-width="1.5"/>
+
+  <!-- wing windows -->
+  <g fill="#dbeafe" stroke="#64748b" stroke-width="1">
+    <rect x="88" y="344" width="72" height="72"/><rect x="88" y="470" width="72" height="72"/>
+    <rect x="594" y="344" width="72" height="72"/><rect x="594" y="470" width="72" height="72"/>
+  </g>
+
+  <!-- ground -->
+  <line x1="40" y1="600" x2="900" y2="600" stroke="#9ca3af" stroke-width="1" stroke-dasharray="5 5"/>
+  <text x="40" y="624" class="small">linea di terra (solo frontale verificata)</text>
+
+  <!-- callouts -->
+  <g class="lbl">
+    <line x1="674" y1="322" x2="790" y2="330" stroke="#0f172a"/><text x="795" y="334">spessore/retro: sconosciuto</text>
+    <line x1="864" y1="227" x2="900" y2="200" stroke="#0f172a"/><text x="905" y="204">copertura: ipotesi</text>
+    <line x1="245" y1="281" x2="300" y2="120" stroke="#0f172a"/><text x="305" y="124">testa del pilastro: verificata in 4 viste</text>
+    <line x1="377" y1="404" x2="500" y2="440" stroke="#0f172a"/><text x="505" y="444">balcone incassato: verificato</text>
+  </g>
+  <text x="40" y="690" class="note">Il volume laterale è disegnato solo per mostrare che la profondità NON è nota: non usare come misura.</text>
+</svg>

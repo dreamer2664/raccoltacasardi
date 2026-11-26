@@ -44,3 +44,14 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 - `git-lfs`: non installato; nessun file LFS.
 - Video: nessun download verificato; 0 fotogrammi.
 - Soglia 500 fotografie qualificate: **non raggiunta** (29 ALTA, 75 attribuite alla sede centrale).
+
+## 2026-11-26 — Seconda fase: schizzi e verifica stretta
+
+- Raccolte 4 viste indipendenti della facciata corretta in `00_MASTER_INDEX/EVIDENZE_FACCIATA/`; registrazione SIFT+RANSAC:
+  - foto utente 1 ↔ `n00047.jpg`: 110 inlier;
+  - `n00041.jpg` ↔ `n00047.jpg`: 19 inlier;
+  - `CAS-0058` (POF) ↔ `n00047.jpg`: 8 inlier;
+  - `n00348.jpg`: falso positivo da trama tipografica, scartato.
+- Verifica visiva rigorosa: 65 immagini precedentemente in sede centrale (locandine, cantieri di altri edifici, grafiche) spostate in `07_NON_CLASSIFICATO`. Sede centrale: 10 immagini, 9 ALTA.
+- Prodotti tre schizzi SVG in `01_SEDE_CENTRALE/SKETCH_3D/` e il controllo di coerenza `08_REPORT/model_consistency_check.md`.
+- Probe round 2: 7 query mirate (`facciata liceo casardi`, `via d'aragona`, `ristrutturazione atrio soffitto`, `planimetria piani`, `aula magna`, `laboratori`) su BarlettaViva: 0 articoli nuovi, 10 URL ma solo logo/favicon. Sito ufficiale: `posts?search=atrio` 1 risultato noto, `laboratorio` 2 noti, `media?search=facciata|planimetria` 0. Nessun contributo nuovo.

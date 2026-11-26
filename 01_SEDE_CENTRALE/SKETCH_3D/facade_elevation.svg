@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760">
+  <defs>
+    <style>
+      .v{fill:none;stroke:#1f2937;stroke-width:2.2}       <!-- verified edge -->
+      .s{fill:#f8fafc;stroke:#1f2937;stroke-width:1.2}    <!-- secondary verified -->
+      .u{fill:none;stroke:#dc2626;stroke-width:1.8;stroke-dasharray:7 5} <!-- unverified -->
+      .stone{fill:#e7e5e4} .wall{fill:#f5ecd9} .red{fill:#a83232} .glass{fill:#dbeafe}
+      .lbl{font:13px sans-serif;fill:#111827} .small{font:11px sans-serif;fill:#4b5563}
+      .title{font:bold 22px sans-serif;fill:#111827} .note{font:12px sans-serif;fill:#b91c1c}
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="40" y="38" class="title">Liceo A. Casardi — Via d'Aragona, Barletta</text>
+  <text x="40" y="60" class="small">Schizzo di elevazione frontale — modulo U = larghezza campata centrale (scala assoluta sconosciuta)</text>
+
+  <!-- verified massing: wings, piers, central bay -->
+  <rect x="60" y="114" width="160" height="506" class="wall s"/>
+  <rect x="980" y="114" width="160" height="506" class="wall s"/>
+  <rect x="220" y="40" width="280" height="580" class="stone v"/>
+  <rect x="700" y="40" width="280" height="580" class="stone v"/>
+  <rect x="500" y="114" width="200" height="506" class="stone s"/>
+
+  <!-- pier caps: rounded/oblique tops seen in both user photos and CAS-0021/0040 -->
+  <path d="M220 40 Q220 8 268 8 L430 8 Q480 8 500 40 Z" class="stone v"/>
+  <path d="M700 40 Q700 8 748 8 L930 8 Q980 8 980 40 Z" class="stone v"/>
+
+  <!-- red fascia and cornice -->
+  <rect x="60" y="114" width="160" height="36" class="red s"/>
+  <rect x="980" y="114" width="160" height="36" class="red s"/>
+  <rect x="60" y="106" width="1080" height="10" fill="#374151"/>
+  <line x1="60" y1="620" x2="1140" y2="620" class="v"/>
+
+  <!-- string course between floors -->
+  <line x1="60" y1="362" x2="220" y2="362" class="s"/>
+  <line x1="980" y1="362" x2="1140" y2="362" class="s"/>
+
+  <!-- wing windows: 2 levels, observed in user ref 2 and CAS-0021/0040 -->
+  <rect x="70" y="200" width="140" height="130" class="glass s"/>
+  <rect x="70" y="450" width="140" height="130" class="glass s"/>
+  <rect x="990" y="200" width="140" height="130" class="glass s"/>
+  <rect x="990" y="450" width="140" height="130" class="glass s"/>
+  <g stroke="#64748b" stroke-width="1">
+    <line x1="140" y1="200" x2="140" y2="330"/><line x1="70" y1="265" x2="210" y2="265"/>
+    <line x1="140" y1="450" x2="140" y2="580"/><line x1="70" y1="515" x2="210" y2="515"/>
+    <line x1="1060" y1="200" x2="1060" y2="330"/><line x1="990" y1="265" x2="1130" y2="265"/>
+    <line x1="1060" y1="450" x2="1060" y2="580"/><line x1="990" y1="515" x2="1130" y2="515"/>
+  </g>
+
+  <!-- central balcony: opening, slab, railing, flags -->
+  <rect x="540" y="226" width="120" height="90" class="glass v"/>
+  <rect x="520" y="316" width="160" height="12" fill="#d6d3d1" stroke="#1f2937" stroke-width="1.5"/>
+  <g stroke="#64748b" stroke-width="1.2">
+    <line x1="565" y1="316" x2="565" y2="286"/><line x1="590" y1="316" x2="590" y2="286"/>
+    <line x1="615" y1="316" x2="615" y2="286"/><line x1="640" y1="316" x2="640" y2="286"/>
+  </g>
+  <rect x="582" y="240" width="7" height="38" fill="#009246"/>
+  <rect x="590" y="240" width="7" height="38" fill="#ffffff" stroke="#9ca3af"/>
+  <rect x="598" y="240" width="7" height="38" fill="#ce2b37"/>
+  <rect x="625" y="240" width="8" height="42" fill="#1e40af"/>
+
+  <!-- entrance recess, plaque, wooden doors -->
+  <rect x="520" y="316" width="160" height="304" fill="#e5e7eb" stroke="#1f2937" stroke-width="1.5"/>
+  <rect x="540" y="416" width="120" height="204" fill="#5b3a29" stroke="#1f2937" stroke-width="2"/>
+  <rect x="558" y="433" width="84" height="22" fill="#f3f4f6" stroke="#374151"/>
+  <text x="600" y="448" class="small" text-anchor="middle" style="font-size:8px">ALFREDO CASARDI</text>
+  <line x1="600" y1="455" x2="600" y2="620" stroke="#d1d5db" stroke-width="2"/>
+  <rect x="558" y="530" width="38" height="90" fill="#93c5fd" opacity=".5"/>
+  <rect x="602" y="530" width="38" height="90" fill="#93c5fd" opacity=".5"/>
+
+  <!-- steps and low wall in front: partially verified, depth unknown -->
+  <path d="M480 620 L480 648 L1140 648 M60 648 L60 620" class="u"/>
+  <path d="M0 660 L1200 660" stroke="#9ca3af" stroke-width="1" stroke-dasharray="4 4"/>
+
+  <!-- dimension annotations -->
+  <g class="small">
+    <line x1="500" y1="690" x2="700" y2="690" stroke="#0f172a" stroke-width="1"/>
+    <line x1="500" y1="684" x2="500" y2="696" stroke="#0f172a"/><line x1="700" y1="684" x2="700" y2="696" stroke="#0f172a"/>
+    <text x="600" y="710" text-anchor="middle">U = 1.00 (campata centrale)</text>
+    <line x1="220" y1="690" x2="500" y2="690" stroke="#0f172a" stroke-width="1"/>
+    <text x="360" y="710" text-anchor="middle">1.40 U</text>
+    <line x1="1148" y1="114" x2="1148" y2="620" stroke="#0f172a" stroke-width="1"/>
+    <text x="1160" y="370" class="small">2.53 U</text>
+  </g>
+
+  <!-- evidence callouts -->
+  <g class="lbl">
+    <line x1="360" y1="100" x2="300" y2="72" stroke="#0f172a"/><text x="120" y="76">Pilastro in pietra, testa arrotondata — E1,E2,E3,E4</text>
+    <line x1="600" y1="226" x2="760" y2="180" stroke="#0f172a"/><text x="765" y="184">Balcone e bandiere — E1,E2,E3</text>
+    <line x1="600" y1="448" x2="760" y2="430" stroke="#0f172a"/><text x="765" y="434">Targa e portale in legno — E1,E3,E6</text>
+    <line x1="1060" y1="130" x2="900" y2="150" stroke="#0f172a"/><text x="765" y="154">Fascia rossa — E2,E4</text>
+    <line x1="140" y1="450" x2="300" y2="480" stroke="#0f172a"/><text x="120" y="496">Finestre a 2 livelli — E2,E4</text>
+  </g>
+  <text x="40" y="742" class="note">Tratteggiato rosso = profondità/quote non verificate. Nessuna misura in metri è disponibile.</text>
+</svg>

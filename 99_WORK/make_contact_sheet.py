@@ -25,7 +25,9 @@ for sheet_i in range(math.ceil(len(items) / per_sheet)):
     canvas = Image.new("RGB", (cols * thumb_w, rows * cell_h), "white")
     d = ImageDraw.Draw(canvas)
     for j, rec in enumerate(chunk):
-        path = (Path(__file__).parent.parent / rec["archive_path"]) if rec.get("archive_path") else (DL / rec["file"] if "file" in rec else Path(rec.get("local_path", "")))
+        path = (Path(rec["local_path"]) if rec.get("local_path") else
+                (Path(__file__).parent.parent / rec["archive_path"]) if rec.get("archive_path") else
+                (DL / rec["file"] if "file" in rec else Path(rec.get("local_path", ""))))
         try:
             with Image.open(path) as im:
                 im = im.convert("RGB")
