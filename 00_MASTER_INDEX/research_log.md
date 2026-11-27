@@ -67,3 +67,8 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 - L'utente ha giudicato i modelli schematici “orribili”: sono stati **rimossi** e sostituiti da una facciata fototexturizzata (`build_photo_facade.py`, GLB con texture incorporata + OBJ/MTL/PNG) con anteprime dal fronte e da tre quarti.
 - Confronto diretto con CAS-0062/0063 ha mostrato che l'ipotesi precedente del laboratorio (banchi in file) era **errata**: il modello è stato ricostruito con tavolo rotondo blu, laptop, sedie e schermo. Anche CAS-0074 è stato ricontrollato: aula per prove orchestrali con finestre alte, lavagna, sedie e leggii, non un tavolo rettangolare.
 - Profondità e dimensioni restano ipotetiche; manifesto aggiornato in `08_REPORT/mesh_3d_manifest.md`.
+
+## 2026-11-27 — Task accodata (in attesa di approvazione GLB)
+
+- L'utente ha chiesto di aggiungere alla to-do list una nuova attività: **Google Maps / Street View / siti di mappe su Via d'Aragona, Barletta**, con quanti più screenshot possibili della scuola (vista satellitare + Street View) per migliorare il modello 3D.
+- Registrata in `TODO.md` come **in attesa**: non avviata finché l'utente non approva il GLB `01_SEDE_CENTRALE/SKETCH_3D/facade_photo_textured.glb` (commit `f1290b4`).
