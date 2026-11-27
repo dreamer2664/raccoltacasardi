@@ -1,0 +1,152 @@
+[
+  {
+    "file": "render_01_front_via_aragona.png",
+    "pos": [
+      -41.0,
+      -68.5,
+      15.5
+    ],
+    "target": [
+      3.0,
+      -30.0,
+      7.2
+    ],
+    "lens": 34.0,
+    "samples": 40
+  },
+  {
+    "file": "render_02_pronao_ingresso_100.png",
+    "pos": [
+      -8.5,
+      -52.5,
+      7.2
+    ],
+    "target": [
+      0.0,
+      -31.5,
+      7.8
+    ],
+    "lens": 34.0,
+    "samples": 48
+  },
+  {
+    "file": "render_03_birdseye_3q_NE.png",
+    "pos": [
+      82.0,
+      -86.0,
+      50.0
+    ],
+    "target": [
+      0.0,
+      -1.0,
+      4.5
+    ],
+    "lens": 31.0,
+    "samples": 32
+  },
+  {
+    "file": "render_04_birdseye_3q_SW.png",
+    "pos": [
+      -84.0,
+      88.0,
+      50.0
+    ],
+    "target": [
+      0.0,
+      1.0,
+      4.5
+    ],
+    "lens": 31.0,
+    "samples": 32
+  },
+  {
+    "file": "render_05_cortile_canestri_esedra.png",
+    "pos": [
+      -3.5,
+      14.5,
+      10.5
+    ],
+    "target": [
+      -9.2,
+      -8.0,
+      4.2
+    ],
+    "lens": 24.0,
+    "samples": 40
+  },
+  {
+    "file": "render_06_zenith_coperture.png",
+    "pos": [
+      0.0,
+      -1.0,
+      162.0
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lens": 33.0,
+    "samples": 32
+  },
+  {
+    "file": "render_07_interno_corridoio_aule.png",
+    "pos": [
+      -29.35,
+      -18.8,
+      2.72
+    ],
+    "target": [
+      -33.4,
+      -6.0,
+      2.42
+    ],
+    "lens": 19.0,
+    "samples": 48
+  },
+  {
+    "file": "render_08_interno_atrio_esedra.png",
+    "pos": [
+      -2.2,
+      -29.2,
+      2.72
+    ],
+    "target": [
+      0.6,
+      -16.8,
+      2.85
+    ],
+    "lens": 19.0,
+    "samples": 48
+  },
+  {
+    "file": "render_09_via_vitrani_est.png",
+    "pos": [
+      56.5,
+      -33.0,
+      9.0
+    ],
+    "target": [
+      40.5,
+      6.0,
+      7.6
+    ],
+    "lens": 30.0,
+    "samples": 40
+  },
+  {
+    "file": "render_10_via_liberta_sud.png",
+    "pos": [
+      23.0,
+      47.5,
+      8.6
+    ],
+    "target": [
+      -8.0,
+      34.5,
+      7.2
+    ],
+    "lens": 30.0,
+    "samples": 40
+  }
+]

@@ -21,6 +21,7 @@ STRICT RULES:
       * ~28 classrooms, labs & offices around the corridors with openable doorways, desks, chairs & blackboards.
 """
 import math
+import random
 from pathlib import Path
 import bpy
 import bmesh
@@ -39,68 +40,299 @@ def srgb_to_lin(c):
     return tuple(((x / 255.0) ** 2.2) for x in c) + (1.0,)
 
 
-def make_mat(name, rgb255, roughness=0.65, metallic=0.0, alpha=1.0):
+def _scale_rgb(lin, k):
+    return (min(1.0, lin[0] * k), min(1.0, lin[1] * k), min(1.0, lin[2] * k), 1.0)
+
+
+def make_mat(name, rgb255, roughness=0.65, metallic=0.0, alpha=1.0,
+             pattern="plaster", tex_scale=14.0, bump=0.12, var=0.05,
+             rough_var=0.10, coat=0.0, emission=0.0):
+    """Procedural PBR material factory.
+
+    ZERO photographic textures: every surface detail (plaster grain, travertine
+    banding, road aggregate, tile joints, wood grain, bark relief) is generated
+    with procedural noise / wave / brick / voronoi nodes and a real bump normal.
+    The Principled defaults are kept in sync so the exported glTF still carries
+    the correct base colour / roughness / metallic factors.
+    """
     m = bpy.data.materials.new(name=name)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = srgb_to_lin(rgb255)
+    nt = m.node_tree
+    nodes, links = nt.nodes, nt.links
+    bsdf = nodes.get("Principled BSDF")
+    base = srgb_to_lin(rgb255)
+
+    # Keep exporter-friendly flat factors in sync with the procedural look
+    bsdf.inputs["Base Color"].default_value = base
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if "Coat Weight" in bsdf.inputs and coat > 0.0:
+        bsdf.inputs["Coat Weight"].default_value = coat
+        bsdf.inputs["Coat Roughness"].default_value = 0.05
+    if "IOR" in bsdf.inputs and pattern in ("glass",):
+        bsdf.inputs["IOR"].default_value = 1.46
+
     if alpha < 0.999:
         bsdf.inputs["Alpha"].default_value = alpha
         if hasattr(m, "surface_render_method"):
             m.surface_render_method = "BLENDED"
         if hasattr(m, "blend_method"):
             m.blend_method = "BLEND"
+
+    if pattern == "flat":
+        return m
+
+    tex = nodes.new("ShaderNodeTexCoord")
+    tex.location = (-1150, 0)
+    out_sock = tex.outputs["Object"]
+
+    # Optional anisotropic mapping (bark / wood grain stretch)
+    def mapped(sx, sy, sz):
+        mp = nodes.new("ShaderNodeMapping")
+        mp.location = (-980, -260)
+        mp.inputs["Scale"].default_value = (sx, sy, sz)
+        links.new(out_sock, mp.inputs["Vector"])
+        return mp.outputs["Vector"]
+
+    def noise(vec, scale, detail=6.0, rough=0.55, distortion=0.0):
+        n = nodes.new("ShaderNodeTexNoise")
+        n.location = (-780, 0)
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        n.inputs["Roughness"].default_value = rough
+        n.inputs["Distortion"].default_value = distortion
+        links.new(vec, n.inputs["Vector"])
+        return n
+
+    def ramp(fac_sock, c0, c1, p0=0.32, p1=0.68):
+        r = nodes.new("ShaderNodeValToRGB")
+        r.location = (-540, 120)
+        r.color_ramp.elements[0].position = p0
+        r.color_ramp.elements[0].color = c0
+        r.color_ramp.elements[1].position = p1
+        r.color_ramp.elements[1].color = c1
+        links.new(fac_sock, r.inputs["Fac"])
+        return r
+
+    def bump_node(height_sock, strength, distance=0.06, normal_out=True):
+        b = nodes.new("ShaderNodeBump")
+        b.location = (-320, -320)
+        b.inputs["Strength"].default_value = strength
+        b.inputs["Distance"].default_value = distance
+        links.new(height_sock, b.inputs["Height"])
+        links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+
+    c_dark = _scale_rgb(base, 1.0 - var)
+    c_light = _scale_rgb(base, 1.0 + var)
+
+    if pattern in ("plaster", "stucco"):
+        n1 = noise(out_sock, tex_scale * 0.9, detail=6.0, rough=0.6)
+        r = ramp(n1.outputs["Fac"], c_dark, c_light)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        n2 = noise(out_sock, tex_scale * 18.0, detail=8.0, rough=0.75)
+        bump_node(n2.outputs["Fac"], bump, distance=0.02)
+        rr = ramp(n2.outputs["Fac"], (roughness * 0.86,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.14),) * 3 + (1.0,))
+
+    elif pattern == "stone":
+        # Travertine: horizontal sedimentary banding + fine porous grain
+        w = nodes.new("ShaderNodeTexWave")
+        w.location = (-780, 160)
+        w.wave_type = "BANDS"
+        w.bands_direction = "Z"
+        w.inputs["Scale"].default_value = tex_scale * 0.22
+        w.inputs["Distortion"].default_value = 2.2
+        w.inputs["Detail"].default_value = 2.0
+        links.new(out_sock, w.inputs["Vector"])
+        n1 = noise(out_sock, tex_scale * 2.4, detail=8.0, rough=0.7)
+        mix_h = nodes.new("ShaderNodeMix")
+        mix_h.data_type = "FLOAT"
+        mix_h.location = (-560, -120)
+        mix_h.inputs[0].default_value = 0.45
+        links.new(w.outputs["Fac"], mix_h.inputs[2])
+        links.new(n1.outputs["Fac"], mix_h.inputs[3])
+        r = ramp(mix_h.outputs[0], c_dark, c_light, 0.25, 0.8)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        n2 = noise(out_sock, tex_scale * 12.0, detail=8.0, rough=0.8)
+        bump_node(n2.outputs["Fac"], bump * 1.25, distance=0.03)
+        rr = ramp(n2.outputs["Fac"], (roughness * 0.85,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.2),) * 3 + (1.0,))
+
+    elif pattern == "bugnato":
+        # Rough pebble-dash / bush-hammered travertine plinth (as on the real base course)
+        v = nodes.new("ShaderNodeTexVoronoi")
+        v.location = (-780, 0)
+        v.inputs["Scale"].default_value = tex_scale * 5.0
+        links.new(out_sock, v.inputs["Vector"])
+        r = ramp(v.outputs["Distance"], c_dark, c_light, 0.0, 0.85)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        bump_node(v.outputs["Distance"], bump * 1.9, distance=0.03)
+        rr = ramp(v.outputs["Distance"], (roughness * 0.9,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.1),) * 3 + (1.0,))
+
+    elif pattern == "tiles":
+        # Stone / concrete paving slabs with recessed mortar joints
+        br = nodes.new("ShaderNodeTexBrick")
+        br.location = (-780, 0)
+        br.offset = 0.5
+        br.inputs["Scale"].default_value = tex_scale * 0.55
+        br.inputs["Mortar Size"].default_value = 0.012
+        br.inputs["Brick Width"].default_value = 0.55
+        br.inputs["Row Height"].default_value = 0.42
+        br.inputs["Color1"].default_value = c_light
+        br.inputs["Color2"].default_value = _scale_rgb(base, 1.0 - var * 0.6)
+        br.inputs["Mortar"].default_value = _scale_rgb(base, 0.62)
+        links.new(out_sock, br.inputs["Vector"])
+        links.new(br.outputs["Color"], bsdf.inputs["Base Color"])
+        n2 = noise(out_sock, tex_scale * 9.0, detail=8.0, rough=0.7)
+        bump_node(n2.outputs["Fac"], bump, distance=0.02)
+        rr = ramp(n2.outputs["Fac"], (roughness * 0.88,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.12),) * 3 + (1.0,))
+
+    elif pattern == "asphalt":
+        n1 = noise(out_sock, tex_scale * 0.8, detail=4.0, rough=0.5)
+        r = ramp(n1.outputs["Fac"], c_dark, c_light, 0.35, 0.65)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        agg = noise(out_sock, tex_scale * 42.0, detail=10.0, rough=0.85)
+        bump_node(agg.outputs["Fac"], bump * 2.2, distance=0.02)
+        rr = ramp(agg.outputs["Fac"], (roughness * 0.92,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.08),) * 3 + (1.0,))
+
+    elif pattern == "gravel":
+        v = nodes.new("ShaderNodeTexVoronoi")
+        v.location = (-780, 0)
+        v.inputs["Scale"].default_value = tex_scale * 12.0
+        links.new(out_sock, v.inputs["Vector"])
+        r = ramp(v.outputs["Distance"], c_dark, c_light, 0.0, 0.8)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        bump_node(v.outputs["Distance"], bump * 1.7, distance=0.04)
+        rr = None
+
+    elif pattern == "wood":
+        vec = mapped(1.0, 1.0, 0.12)
+        w = nodes.new("ShaderNodeTexWave")
+        w.location = (-780, 160)
+        w.wave_type = "RINGS"
+        w.inputs["Scale"].default_value = tex_scale * 0.5
+        w.inputs["Distortion"].default_value = 5.0
+        w.inputs["Detail"].default_value = 3.0
+        links.new(vec, w.inputs["Vector"])
+        r = ramp(w.outputs["Fac"], c_dark, c_light, 0.3, 0.75)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        n2 = noise(vec, tex_scale * 6.0, detail=6.0)
+        bump_node(n2.outputs["Fac"], bump, distance=0.02)
+        rr = None
+
+    elif pattern == "bark":
+        vec = mapped(3.0, 3.0, 0.25)
+        n1 = noise(vec, tex_scale * 3.0, detail=9.0, rough=0.8, distortion=1.4)
+        r = ramp(n1.outputs["Fac"], c_dark, c_light, 0.3, 0.72)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        bump_node(n1.outputs["Fac"], bump * 2.0, distance=0.05)
+        rr = None
+
+    elif pattern == "foliage":
+        n1 = noise(out_sock, tex_scale * 2.2, detail=9.0, rough=0.8)
+        r = ramp(n1.outputs["Fac"], c_dark, c_light, 0.24, 0.8)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        bump_node(n1.outputs["Fac"], bump * 2.4, distance=0.06)
+        rr = None
+
+    elif pattern == "metal":
+        n2 = noise(out_sock, tex_scale * 6.0, detail=6.0)
+        bump_node(n2.outputs["Fac"], bump, distance=0.01)
+        rr = ramp(n2.outputs["Fac"], (roughness * 0.7,) * 3 + (1.0,),
+                  (min(1.0, roughness * 1.35),) * 3 + (1.0,))
+
+    elif pattern == "glass":
+        n2 = noise(out_sock, tex_scale, detail=3.0)
+        rr = ramp(n2.outputs["Fac"], (roughness,) * 3 + (1.0,),
+                  (min(1.0, roughness * 3.4),) * 3 + (1.0,))
+
+    elif pattern == "paint":
+        n1 = noise(out_sock, tex_scale * 1.5, detail=5.0)
+        r = ramp(n1.outputs["Fac"], c_dark, c_light, 0.3, 0.7)
+        links.new(r.outputs["Color"], bsdf.inputs["Base Color"])
+        rr = None
+
+    else:
+        rr = None
+
+    if rr is not None:
+        links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+
+    if emission > 0.0 and "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = emission
+        bsdf.inputs["Emission Color"].default_value = base
+
     return m
 
 
 MATS = {
-    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (236, 228, 212), roughness=0.54),
-    "trani_joint":   make_mat("Pietra_Trani_Fuga",       (210, 201, 184), roughness=0.74),
-    "rustic_base":   make_mat("Zoccolo_Pietra_Bugnata",  (212, 204, 189), roughness=0.85),
-    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (228, 204, 179), roughness=0.67),
-    "stucco_vitrani":make_mat("Travertino_Est_Vitrani",  (222, 214, 198), roughness=0.64),
-    "stucco_trim":   make_mat("Intonaco_Lesene_Cornici", (238, 222, 202), roughness=0.58),
-    "cornice_red":   make_mat("Cornicione_Rosso_Granata",(128,  38,  33), roughness=0.48),
-    "frame_gold":    make_mat("Infissi_Alluminio_Oro",   (186, 173, 136), roughness=0.36, metallic=0.52),
-    "frame_dark":    make_mat("Metallo_Scuro_Infissi",   ( 74,  68,  62), roughness=0.42, metallic=0.48),
-    "shutter_wood":  make_mat("Tapparelle_Avvolgibili",  (198, 171, 130), roughness=0.62),
-    "glass_clear":   make_mat("Vetro_Trasparente_Reale", (155, 192, 218), roughness=0.06, metallic=0.10, alpha=0.32),
-    "wood_portal":   make_mat("Legno_Portone_Noce",      ( 68,  43,  30), roughness=0.45),
-    "wood_warm":     make_mat("Legno_Arredi_Porte",      (168, 122,  76), roughness=0.52),
-    "sign_white":    make_mat("Bianco_Marmo_Intonaco",   (245, 243, 238), roughness=0.42),
-    "interior_wall": make_mat("Pareti_Interne_Chiare",   (240, 236, 226), roughness=0.72),
-    "floor_terrazzo":make_mat("Pavimento_Graniglia",     (214, 206, 192), roughness=0.38),
-    "floor_parquet": make_mat("Parquet_Palestra_Palco",  (188, 140,  86), roughness=0.40),
-    "board_slate":   make_mat("Lavagna_Ardesia_Verde",   ( 36,  68,  52), roughness=0.55),
-    "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 42,  98, 178), roughness=0.48),
-    "plaque_yellow": make_mat("Giallo_Corrimano_Targhe", (226, 186,  48), roughness=0.44),
-    "hoop_orange":   make_mat("Arancione_Anello_Basket", (228,  84,  26), roughness=0.38, metallic=0.35),
-    "roof_flat":     make_mat("Copertura_Lastrico_Guaina",(148, 146, 140), roughness=0.86),
-    "wainscot_pearl":make_mat("Boiserie_Corridoio_Perla",(204, 198, 186), roughness=0.58),
-    "skirting_dark": make_mat("Battiscopa_Marmo_Scuro",  ( 88,  80,  74), roughness=0.36),
-    "bike_lane_red": make_mat("Pista_Ciclabile_Rossa",   (162,  68,  58), roughness=0.78),
-    "ctx_ochre":     make_mat("Edificio_Contesto_Ocra",  (222, 192, 126), roughness=0.72),
-    "ctx_cream":     make_mat("Condominio_Contesto_Chiaro",(228, 224, 214), roughness=0.68),
-    "car_silver":    make_mat("Auto_Grigio_Metallizzato",(182, 186, 192), roughness=0.28, metallic=0.65),
-    "car_blue":      make_mat("Auto_Blu_Scuro",          ( 36,  58,  96), roughness=0.26, metallic=0.55),
-    "pv_panel":      make_mat("Pannelli_Fotovoltaici",   ( 24,  48,  88), roughness=0.18, metallic=0.38),
-    "pv_frame":      make_mat("Alluminio_Chiaro",        (206, 210, 214), roughness=0.32, metallic=0.78),
-    "paving_light":  make_mat("Pavimentazione_Piazzale", (198, 194, 186), roughness=0.78),
-    "asphalt":       make_mat("Asfalto_Strade",          ( 72,  75,  80), roughness=0.88),
-    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 60, 126,  90), roughness=0.70),
-    "court_red":     make_mat("Campo_Sportivo_Rosso",    (158,  62,  52), roughness=0.72),
-    "court_line":    make_mat("Segnaletica_Bianca",      (246, 246, 244), roughness=0.58),
-    "hedge_green":   make_mat("Siepi_Prato_Verde",       ( 58, 100,  52), roughness=0.86),
-    "pine_foliage":  make_mat("Chioma_Pini_Mediterranei",( 46,  84,  44), roughness=0.84),
-    "tree_bark":     make_mat("Corteccia_Tronchi",       ( 96,  70,  52), roughness=0.90),
-    "fence_black":   make_mat("Ferro_Antracite_Grate",   ( 38,  41,  45), roughness=0.42, metallic=0.58),
-    "fence_teal":    make_mat("Recinzione_Verde_Sud",    ( 82, 142, 122), roughness=0.46, metallic=0.38),
-    "flag_green":    make_mat("Bandiera_IT_Verde",       (  0, 142,  70), roughness=0.55),
-    "flag_red":      make_mat("Bandiera_IT_Rosso",       (206,  36,  44), roughness=0.55),
-    "flag_eu":       make_mat("Bandiera_UE_Blu",         (  0,  54, 158), roughness=0.55),
+    # --- Trani stone & plasters (colour + grain read from ALA_01 / ALA_06 / n00047) ---
+    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (228, 221, 208), roughness=0.62, pattern="stone",  tex_scale=9.0,  bump=0.16, var=0.05),
+    "trani_joint":   make_mat("Pietra_Trani_Fuga",       (204, 198, 185), roughness=0.80, pattern="stone",  tex_scale=13.0, bump=0.22, var=0.06),
+    "rustic_base":   make_mat("Zoccolo_Pietra_Bugnata",  (208, 202, 190), roughness=0.86, pattern="bugnato",tex_scale=5.5,  bump=0.25, var=0.07),
+    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (216, 197, 170), roughness=0.74, pattern="plaster",tex_scale=7.0,  bump=0.16, var=0.045),
+    "stucco_vitrani":make_mat("Travertino_Est_Vitrani",  (225, 218, 205), roughness=0.72, pattern="stone",  tex_scale=11.0, bump=0.18, var=0.05),
+    "stucco_trim":   make_mat("Intonaco_Lesene_Cornici", (232, 223, 207), roughness=0.66, pattern="plaster",tex_scale=10.0, bump=0.10, var=0.035),
+    "cornice_red":   make_mat("Cornicione_Rosso_Granata",( 99,  47,  40), roughness=0.60, pattern="paint",  tex_scale=4.0,  bump=0.05, var=0.05),
+    "frame_gold":    make_mat("Infissi_Alluminio_Oro",   (176, 162, 126), roughness=0.34, metallic=0.62, pattern="metal", tex_scale=8.0, bump=0.05),
+    "frame_dark":    make_mat("Metallo_Scuro_Infissi",   ( 71,  64,  57), roughness=0.40, metallic=0.55, pattern="metal", tex_scale=8.0, bump=0.05),
+    "shutter_wood":  make_mat("Tapparelle_Avvolgibili",  (196, 172, 138), roughness=0.66, pattern="wood",   tex_scale=6.0,  bump=0.08),
+    "glass_clear":   make_mat("Vetro_Trasparente_Reale", (128, 146, 158), roughness=0.07, metallic=0.0, alpha=0.34, pattern="glass", tex_scale=3.0),
+    "wood_portal":   make_mat("Legno_Portone_Noce",      ( 62,  41,  30), roughness=0.50, pattern="wood",   tex_scale=7.0,  bump=0.10),
+    "wood_warm":     make_mat("Legno_Arredi_Porte",      (163, 120,  78), roughness=0.55, pattern="wood",   tex_scale=7.0,  bump=0.10),
+    "sign_white":    make_mat("Bianco_Marmo_Intonaco",   (243, 241, 235), roughness=0.44, pattern="stone",  tex_scale=16.0, bump=0.05),
+    "interior_wall": make_mat("Pareti_Interne_Chiare",   (238, 234, 224), roughness=0.78, pattern="plaster",tex_scale=8.0,  bump=0.12),
+    "floor_terrazzo":make_mat("Pavimento_Graniglia",     (206, 199, 186), roughness=0.34, pattern="tiles",  tex_scale=13.0, bump=0.05, var=0.04),
+    "floor_parquet": make_mat("Parquet_Palestra_Palco",  (181, 133,  82), roughness=0.42, pattern="wood",   tex_scale=4.0,  bump=0.08),
+    "board_slate":   make_mat("Lavagna_Ardesia_Verde",   ( 38,  70,  54), roughness=0.58, pattern="paint",  tex_scale=9.0,  bump=0.04),
+    "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 40,  92, 166), roughness=0.46, pattern="paint",  tex_scale=6.0,  bump=0.04),
+    "plaque_yellow": make_mat("Giallo_Corrimano_Targhe", (224, 184,  50), roughness=0.44, pattern="paint",  tex_scale=6.0,  bump=0.03),
+    "hoop_orange":   make_mat("Arancione_Anello_Basket", (226,  82,  26), roughness=0.36, metallic=0.45, pattern="metal", tex_scale=6.0, bump=0.03),
+    "roof_flat":     make_mat("Copertura_Lastrico_Guaina",(137, 134, 129), roughness=0.90, pattern="gravel", tex_scale=3.2,  bump=0.20, var=0.06),
+    "wainscot_pearl":make_mat("Boiserie_Corridoio_Perla",(202, 196, 184), roughness=0.58, pattern="paint",  tex_scale=6.0,  bump=0.04),
+    "skirting_dark": make_mat("Battiscopa_Marmo_Scuro",  ( 86,  79,  73), roughness=0.34, pattern="stone",  tex_scale=14.0, bump=0.05),
+    "bike_lane_red": make_mat("Pista_Ciclabile_Rossa",   (152,  62,  54), roughness=0.82, pattern="asphalt",tex_scale=9.0,  bump=0.10, var=0.05),
+    "ctx_ochre":     make_mat("Edificio_Contesto_Ocra",  (219, 189, 128), roughness=0.76, pattern="plaster",tex_scale=5.0,  bump=0.14, var=0.05),
+    "ctx_cream":     make_mat("Condominio_Contesto_Chiaro",(226, 222, 212), roughness=0.72, pattern="plaster",tex_scale=5.0, bump=0.14, var=0.05),
+    "car_silver":    make_mat("Auto_Grigio_Metallizzato",(178, 182, 188), roughness=0.22, metallic=0.72, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
+    "car_blue":      make_mat("Auto_Blu_Scuro",          ( 32,  54,  92), roughness=0.20, metallic=0.66, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
+    "pv_panel":      make_mat("Pannelli_Fotovoltaici",   ( 22,  44,  82), roughness=0.16, metallic=0.42, pattern="metal", tex_scale=3.0, bump=0.02),
+    "pv_frame":      make_mat("Alluminio_Chiaro",        (203, 207, 211), roughness=0.30, metallic=0.82, pattern="metal", tex_scale=10.0,bump=0.03),
+    "paving_light":  make_mat("Pavimentazione_Piazzale", (168, 163, 154), roughness=0.80, pattern="tiles",  tex_scale=1.8,  bump=0.10, var=0.05),
+    "asphalt":       make_mat("Asfalto_Strade",          ( 70,  71,  74), roughness=0.90, pattern="asphalt",tex_scale=5.0,  bump=0.14, var=0.06),
+    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 57, 121,  86), roughness=0.72, pattern="paint",  tex_scale=7.0,  bump=0.05),
+    "court_red":     make_mat("Campo_Sportivo_Rosso",    (150,  60,  50), roughness=0.74, pattern="paint",  tex_scale=7.0,  bump=0.05),
+    "court_line":    make_mat("Segnaletica_Bianca",      (243, 243, 240), roughness=0.60, pattern="paint",  tex_scale=9.0,  bump=0.03),
+    "hedge_green":   make_mat("Siepi_Prato_Verde",       ( 54,  94,  48), roughness=0.88, pattern="foliage",tex_scale=2.6,  bump=0.30, var=0.10),
+    "pine_foliage":  make_mat("Chioma_Pini_Mediterranei",( 36,  58,  34), roughness=0.86, pattern="foliage",tex_scale=2.0,  bump=0.30, var=0.10),
+    "pine_foliage_b":make_mat("Chioma_Pini_Chiara",      ( 48,  72,  40), roughness=0.86, pattern="foliage",tex_scale=2.4,  bump=0.30, var=0.10),
+    "pine_foliage_c":make_mat("Chioma_Pini_Scura",       ( 28,  47,  29), roughness=0.88, pattern="foliage",tex_scale=1.8,  bump=0.30, var=0.10),
+    "palm_frond":    make_mat("Foglie_Palma_Verde",      ( 56,  86,  38), roughness=0.80, pattern="foliage",tex_scale=3.0,  bump=0.22, var=0.12),
+    "tree_bark":     make_mat("Corteccia_Tronchi",       ( 84,  62,  46), roughness=0.92, pattern="bark",   tex_scale=2.4,  bump=0.30, var=0.10),
+    "fence_black":   make_mat("Ferro_Antracite_Grate",   ( 34,  37,  41), roughness=0.42, metallic=0.62, pattern="metal", tex_scale=5.0, bump=0.04),
+    "fence_teal":    make_mat("Recinzione_Verde_Sud",    ( 76, 132, 114), roughness=0.48, metallic=0.42, pattern="metal", tex_scale=5.0, bump=0.04),
+    "flag_green":    make_mat("Bandiera_IT_Verde",       (  0, 132,  66), roughness=0.62, pattern="paint",  tex_scale=3.0, bump=0.02),
+    "flag_red":      make_mat("Bandiera_IT_Rosso",       (198,  34,  42), roughness=0.62, pattern="paint",  tex_scale=3.0, bump=0.02),
+    "flag_eu":       make_mat("Bandiera_UE_Blu",         (  0,  50, 148), roughness=0.62, pattern="paint",  tex_scale=3.0, bump=0.02),
+    # --- new street / vehicle / context materials for the realism pass ---
+    "kerb_stone":    make_mat("Cordolo_Marciapiede",     (196, 192, 184), roughness=0.78, pattern="stone",  tex_scale=10.0, bump=0.12),
+    "manhole_iron":  make_mat("Chiusino_Ghisia",         ( 74,  72,  70), roughness=0.55, metallic=0.60, pattern="metal", tex_scale=4.0, bump=0.10),
+    "car_tyre":      make_mat("Pneumatico_Gomma",        ( 26,  26,  28), roughness=0.92, pattern="gravel", tex_scale=14.0,bump=0.05),
+    "car_glass":     make_mat("Vetri_Auto",              ( 38,  44,  50), roughness=0.10, metallic=0.20, pattern="glass", tex_scale=3.0),
+    "car_dark":      make_mat("Auto_Grafite",            ( 54,  56,  60), roughness=0.24, metallic=0.70, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
+    "car_white":     make_mat("Auto_Bianco",             (226, 226, 224), roughness=0.26, metallic=0.30, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
+    "car_red":       make_mat("Auto_Rosso",              (146,  34,  34), roughness=0.24, metallic=0.55, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
+    "ctx_window":    make_mat("Finestre_Contesto_Scure", ( 52,  56,  62), roughness=0.18, metallic=0.25, pattern="glass", tex_scale=4.0),
+    "balcony_rail":  make_mat("Ringhiere_Balconi",       (156, 160, 164), roughness=0.34, metallic=0.72, pattern="metal", tex_scale=9.0, bump=0.03),
+    "soil_dark":     make_mat("Terreno_Aiuole",          ( 84,  70,  54), roughness=0.94, pattern="gravel", tex_scale=6.0,  bump=0.18, var=0.10),
+    "grass_dry":     make_mat("Prato_Aiuole",            ( 92, 118,  58), roughness=0.90, pattern="foliage",tex_scale=3.2,  bump=0.22, var=0.12),
+    "ground_far":    make_mat("Suolo_Urbano_Lontano",   (176, 172, 166), roughness=0.92, pattern="asphalt",tex_scale=0.25, bump=0.06, var=0.06),
+    "road_patch":    make_mat("Ripresa_Asfalto",         ( 60,  61,  64), roughness=0.88, pattern="asphalt",tex_scale=7.0,  bump=0.12, var=0.07),
 }
+
 
 BMS = {k: bmesh.new() for k in MATS}
 
@@ -612,12 +844,37 @@ for sign in (-1.0, +1.0):
         add_box_mm("trani_stone", px - hw, y_fr, za, px + hw, y_bk, zb - 0.04)
         add_box_mm("trani_joint", px - hw - 0.025, y_fr - 0.025, zb - 0.04, px + hw + 0.025, y_bk, zb)
 
-# --- Central Grand Staircase (7 steps rising from Z=0.0 to Z=1.16m) ---
-for s in range(7):
-    ys = -35.45 + s * 0.36
-    z0s, z1s = s * (1.16 / 7.0), (s + 1) * (1.16 / 7.0)
-    add_box_mm("trani_stone", -3.02, ys, z0s, +3.02, -31.80, z1s - 0.02)
-    add_box_mm("trani_joint", -3.02, ys - 0.02, z1s - 0.02, +3.02, ys + 0.06, z1s)
+# --- Central Grand Staircase: WIDE travertine terrace-flight as in ALA_01/ALA_02 ---
+# The real entrance is served by a broad stepped platform spanning the whole central
+# bay between the two stone piers, with solid travertine cheek parapets at the sides.
+N_RISERS = 8
+RISE = 1.16 / N_RISERS
+TREAD = 0.36
+STAIR_X = 4.15          # half width of the main flight (piers' inner face is at 3.03)
+STAIR_Y0 = -36.30       # front (lowest) riser line
+for s in range(N_RISERS):
+    ys = STAIR_Y0 + s * TREAD
+    z0s, z1s = s * RISE, (s + 1) * RISE
+    add_box_mm("trani_stone", -STAIR_X, ys, z0s, +STAIR_X, ys + TREAD + 0.02, z1s - 0.015)
+    add_box_mm("trani_joint", -STAIR_X, ys - 0.035, z1s - 0.015, +STAIR_X, ys + 0.02, z1s)
+
+# Upper terrace deck between flight and facade
+add_box_mm("trani_stone", -STAIR_X, -31.35, 1.12, +STAIR_X, -30.55, 1.16)
+# Solid cheek parapets flanking the flight (top = terrace + 0.55 m) + moulded coping
+for sgn in (-1.0, +1.0):
+    xa, xb = sorted((sgn * STAIR_X, sgn * (STAIR_X + 0.42)))
+    add_box_mm("trani_stone", xa, -36.55, 0.0, xb, -31.20, 1.62)
+    add_box_mm("trani_joint", xa - 0.03, -36.58, 1.62, xb + 0.03, -31.17, 1.70)
+    add_box_mm("trani_joint", xa + 0.02, -36.52, 0.95, xb - 0.02, -31.20, 0.99)
+
+# Raised travertine walkway along the two central shoulders (as in ALA_01: the wings
+# sit on a low plinth reached by 3 steps, not flush with the sidewalk)
+for wx0, wx1 in [(-13.50, -5.10), (+5.10, +13.50)]:
+    add_box_mm("trani_stone", wx0, -33.95, 0.0, wx1, -30.55, 0.58)
+    add_box_mm("trani_joint", wx0 - 0.02, -33.98, 0.58, wx1 + 0.02, -30.55, 0.63)
+    for k in range(3):
+        add_box_mm("trani_stone", wx0, -34.75 + k * 0.27, 0.0, wx1, -34.48 + k * 0.27, 0.19 * (3 - k))
+        add_box_mm("trani_joint", wx0, -34.78 + k * 0.27, 0.19 * (3 - k) - 0.015, wx1, -34.75 + k * 0.27, 0.19 * (3 - k))
 
 # --- Monumental Entrance Vestibule, PON Plaques, Ceiling Neon & OPEN Glazed Doorway! ---
 # Flat ashlar stone wall between the two semicircular piers (X in [-3.03, +3.03], Y = -32.55)
@@ -1276,6 +1533,8 @@ for zs_fl in (5.10, 8.95):
 # 6. COURTYARD REGULATION BASKETBALL & VOLLEYBALL COURTS + URBAN SURROUNDINGS
 # ---------------------------------------------------------------------------
 add_box_mm("asphalt",      -78.0, -70.0, -0.28, +78.0, +68.0, -0.08)
+# Distant urban ground so that high/bird's-eye cameras never see the empty sky hemisphere
+add_box_mm("ground_far", -600.0, -600.0, -0.36, +600.0, +600.0, -0.29)
 add_box_mm("paving_light", -47.5, -41.5, -0.079, +47.5, +38.8,  0.00)
 add_box_mm("paving_light", -28.4, -17.4,  0.001, +28.4, +20.5,  0.03)
 
@@ -1388,37 +1647,130 @@ for vz in (1.65, 1.85, 2.05, 2.25):
 # 7. SURROUNDING MEDITERRANEAN TREES, PALM, PLANTERS, FENCES & STREETLAMPS
 # ---------------------------------------------------------------------------
 def add_umbrella_pine(x, y, height=10.8, crown_r=4.2, lean_x=0.4, lean_y=-0.3):
-    """Realistic Mediterranean Pinus pinea (Stone Pine) with high umbrella canopy so facades remain visible!"""
-    top_trunk = (x + lean_x, y + lean_y, height * 0.66)
-    mid_trunk = (x + 0.45 * lean_x, y + 0.45 * lean_y, height * 0.34)
-    add_rod("tree_bark", (x, y, 0.15), mid_trunk, radius=0.28, segs=10)
-    add_rod("tree_bark", mid_trunk, top_trunk, radius=0.21, segs=10)
-    # Spreading main boughs + layered umbrella foliage cushions
-    bough_offsets = [(-0.55, -0.35, 0.88), (+0.58, -0.30, 0.90), (-0.30, +0.55, 0.92), (+0.45, +0.48, 0.89), (0.0, 0.0, 0.97)]
-    for bx_o, by_o, hz in bough_offsets:
-        end_p = (top_trunk[0] + bx_o * crown_r, top_trunk[1] + by_o * crown_r, height * hz)
-        add_rod("tree_bark", top_trunk, end_p, radius=0.09, segs=7)
-        add_icosphere("pine_foliage", end_p[0], end_p[1], end_p[2] + 0.25, crown_r * 0.56, crown_r * 0.52, height * 0.13, subdivisions=2)
+    """Aleppo / stone pine as seen along Via d'Aragona & Via Vitrani.
+
+    Tall clean trunk with bark relief, a real branching structure and a light,
+    irregular crown built from many small clumps of three different greens —
+    never a single solid "lollipop" sphere.
+    """
+    rng = random.Random(int(abs(x) * 731 + abs(y) * 397 + height * 17))
+    # --- Root flare + slightly curved, tapering trunk ---
+    for k in range(5):
+        a = 2.0 * math.pi * k / 5.0 + rng.uniform(-0.3, 0.3)
+        add_rod("tree_bark",
+                (x + 0.16 * math.cos(a), y + 0.16 * math.sin(a), 0.02),
+                (x + 0.42 * math.cos(a), y + 0.42 * math.sin(a), 0.55),
+                radius=0.09, segs=6)
+    trunk_pts = []
+    n_seg = 6
+    for s_i in range(n_seg + 1):
+        t = s_i / n_seg
+        bend = 0.55 * math.sin(t * math.pi) * rng.uniform(0.6, 1.2)
+        trunk_pts.append((
+            x + lean_x * t + 0.16 * bend,
+            y + lean_y * t + 0.10 * bend,
+            0.10 + t * height * 0.62,
+        ))
+    for s_i in range(n_seg):
+        r0 = 0.27 - 0.15 * (s_i / n_seg)
+        add_rod("tree_bark", trunk_pts[s_i], trunk_pts[s_i + 1], radius=max(0.10, r0), segs=12)
+
+    crown_base = trunk_pts[-1]
+    crown_z = height * 0.855
+
+    # --- Primary boughs radiating from the top of the trunk ---
+    bough_ends = []
+    n_bough = 9
+    for b_i in range(n_bough):
+        a = 2.0 * math.pi * b_i / n_bough + rng.uniform(-0.25, 0.25)
+        reach = crown_r * rng.uniform(0.55, 0.95)
+        rise = rng.uniform(0.55, 1.0) * (crown_z - crown_base[2]) * 0.8
+        end = (crown_base[0] + reach * math.cos(a),
+               crown_base[1] + reach * math.sin(a),
+               crown_base[2] + rise)
+        add_rod("tree_bark", crown_base, end, radius=0.085, segs=7)
+        bough_ends.append(end)
+        # secondary twigs
+        for t_i in range(2):
+            a2 = a + rng.uniform(-0.8, 0.8)
+            r2 = rng.uniform(0.9, 1.6)
+            tw = (end[0] + r2 * math.cos(a2), end[1] + r2 * math.sin(a2), end[2] + rng.uniform(-0.2, 0.5))
+            add_rod("tree_bark", end, tw, radius=0.045, segs=5)
+            bough_ends.append(tw)
+
+    # --- Light, airy crown: many small clumps in a flat umbrella layer ---
+    foliage_mats = ("pine_foliage", "pine_foliage_b", "pine_foliage_c")
+    _tint = rng.randrange(3)
+    n_clump = 115
+    for c_i in range(n_clump):
+        src = bough_ends[c_i % len(bough_ends)]
+        off_r = rng.uniform(0.0, crown_r * 0.78)
+        off_a = rng.uniform(0.0, 2.0 * math.pi)
+        cx = src[0] + off_r * math.cos(off_a)
+        cy = src[1] + off_r * math.sin(off_a)
+        # real stone pine: a flat, thin "plate" of foliage, slightly domed in the middle
+        dome = 0.42 * (1.0 - (off_r / max(0.1, crown_r)) ** 2)
+        cz = crown_z + dome + rng.uniform(-0.30, 0.30)
+        cr = rng.uniform(0.30, 0.62)
+        add_icosphere(foliage_mats[(c_i + _tint) % 3], cx, cy, cz,
+                      cr * rng.uniform(1.0, 1.6),
+                      cr * rng.uniform(1.0, 1.6),
+                      cr * rng.uniform(0.75, 1.10),
+                      subdivisions=2)
 
 
 def add_palm_tree(x, y, height=9.4):
-    """Tall slender palm tree observed in NE garden on Via Ruggiero Vitrani (crop_D)!"""
-    step_palm = (height - 0.8) / 18.0
-    for s in range(18):
-        z0 = 0.15 + s * step_palm
-        # Overlapping segments (no gaps in the trunk!)
-        add_cyl_z("tree_bark", x + 0.02 * math.sin(s * 0.3), y, z0, z0 + step_palm + 0.03, 0.22 - s * 0.004, segs=10)
-    top_z = height - 0.55
-    for k in range(10):
-        ang = 2 * math.pi * k / 10.0
-        for seg in range(4):
-            r0 = 0.2 + seg * 0.58
-            r1 = 0.2 + (seg + 1) * 0.58
-            za = top_z + 0.35 - 0.14 * (seg ** 1.6)
-            zb = top_z + 0.35 - 0.14 * ((seg + 1) ** 1.6)
-            add_rod("pine_foliage",
-                    (x + r0 * math.cos(ang), y + r0 * math.sin(ang), za),
-                    (x + r1 * math.cos(ang), y + r1 * math.sin(ang), zb), radius=0.14 - seg * 0.025, segs=5)
+    """Phoenix / Washingtonia palm of the Via Vitrani garden, with real ringed
+    trunk, crown boot and arcing pinnate fronds (no floating green arrows)."""
+    rng = random.Random(int(abs(x) * 613 + abs(y) * 271 + height * 23))
+    # Ringed trunk: stacked slightly tapering drums, overlapped so no gaps appear
+    n_drum = 22
+    step = (height - 1.0) / n_drum
+    for s in range(n_drum):
+        z0 = 0.08 + s * step
+        t = s / n_drum
+        px = x + 0.10 * math.sin(t * 2.2)
+        py = y + 0.06 * math.cos(t * 1.7)
+        add_cyl_z("tree_bark", px, py, z0, z0 + step * 1.12,
+                  0.26 - 0.075 * t, segs=12)
+    top_z = height - 0.30
+    crown = (x + 0.10 * math.sin(2.2), y + 0.06 * math.cos(1.7), top_z)
+
+    # Crown boot (dead frond bases) just under the live crown
+    for k in range(9):
+        a = 2.0 * math.pi * k / 9.0
+        add_rod("tree_bark",
+                (crown[0] + 0.16 * math.cos(a), crown[1] + 0.16 * math.sin(a), crown[2] - 0.55),
+                (crown[0] + 0.30 * math.cos(a), crown[1] + 0.30 * math.sin(a), crown[2] - 0.30),
+                radius=0.07, segs=5)
+
+    # Arcing pinnate fronds
+    n_frond = 16
+    for f in range(n_frond):
+        a = 2.0 * math.pi * f / n_frond + rng.uniform(-0.12, 0.12)
+        tilt = rng.uniform(0.15, 0.95)          # 0 = horizontal, 1 = steeply up at first
+        L = rng.uniform(2.1, 3.0)
+        n_step = 6
+        prev = (crown[0], crown[1], crown[2])
+        for s_i in range(n_step):
+            t0 = s_i / n_step
+            t1 = (s_i + 1) / n_step
+            r0 = L * t0
+            r1 = L * t1
+            z0 = crown[2] + 0.55 * math.sin((1.0 - t0 * 0.75) * tilt * math.pi * 0.5) - 0.85 * t0 ** 2
+            z1 = crown[2] + 0.55 * math.sin((1.0 - t1 * 0.75) * tilt * math.pi * 0.5) - 0.85 * t1 ** 2
+            p1 = (crown[0] + r0 * math.cos(a), crown[1] + r0 * math.sin(a), z0)
+            p2 = (crown[0] + r1 * math.cos(a), crown[1] + r1 * math.sin(a), z1)
+            add_rod("palm_frond", p1, p2, radius=0.055 - 0.007 * s_i, segs=5)
+            # Leaflets fanning off both sides of the rachis
+            if s_i >= 1:
+                for side in (-1.0, +1.0):
+                    la = a + side * (0.95 + 0.15 * rng.uniform(-1, 1))
+                    llen = (0.60 - 0.07 * s_i) * (1.0 + 0.15 * rng.uniform(-1, 1))
+                    mid = (0.5 * (p1[0] + p2[0]), 0.5 * (p1[1] + p2[1]), 0.5 * (p1[2] + p2[2]) - 0.06)
+                    end = (mid[0] + llen * math.cos(la), mid[1] + llen * math.sin(la), mid[2] - 0.16 - 0.05 * s_i)
+                    add_rod("palm_frond", mid, end, radius=0.030 - 0.003 * s_i, segs=4)
+            prev = p2
 
 
 def add_streetlamp(x, y, rot_z=0.0):
@@ -1531,6 +1883,43 @@ add_box_mm("paving_light", -78.0, +51.5, -0.08, +78.0, +68.0,  0.00)  # South ou
 add_box_mm("paving_light", -78.0, -54.5, -0.08, -59.5, +51.5,  0.00)  # West outer sidewalk (Via Casardi)
 add_box_mm("paving_light", +58.5, -54.5, -0.08, +78.0, +51.5,  0.00)  # East outer sidewalk (Via Vitrani)
 
+# --- Kerb stones (cordoli) along every sidewalk edge: the missing 8 cm that made the
+#     street read as a flat grey runway ---
+for ky0, ky1 in [(-54.62, -54.44), (+51.44, +51.62)]:
+    for kx in range(-78, 78, 1):
+        add_box_mm("kerb_stone", float(kx), ky0, -0.30, float(kx + 0.94), ky1, 0.02)
+for kx0, kx1 in [(-59.68, -59.50), (+58.50, +58.68)]:
+    for ky in range(-54, 51, 1):
+        add_box_mm("kerb_stone", kx0, float(ky), -0.30, kx1, float(ky + 0.94), 0.02)
+# Kerb around the inner school frontage (piazzale edge on Via d'Aragona)
+for kx in range(-47, 47, 1):
+    add_box_mm("kerb_stone", float(kx), -41.62, -0.30, float(kx + 0.94), -41.44, 0.02)
+
+# --- Manhole covers, gully gratings, asphalt repair patches & bollards ---
+for mx, my in [(-22.0, -47.5), (6.0, -46.0), (34.0, -48.0), (-14.0, +44.2), (18.0, +45.0),
+               (-52.0, -8.0), (-53.0, +22.0), (+51.0, -14.0), (+50.5, +26.0)]:
+    add_cyl_z("manhole_iron", mx, my, -0.078, -0.068, 0.34, segs=18)
+for gx, gy, grot in [(-30.0, -54.30, 0.0), (-4.0, -54.30, 0.0), (24.0, -54.30, 0.0),
+                     (44.0, -54.30, 0.0), (-10.0, +51.30, 0.0), (+26.0, +51.30, 0.0),
+                     (-59.35, -6.0, 90.0), (+58.35, +14.0, 90.0)]:
+    add_box("manhole_iron", gx, gy, -0.05, 0.62, 0.34, 0.05, rot_z=math.radians(grot))
+    add_box("fence_black", gx, gy, -0.045, 0.54, 0.26, 0.03, rot_z=math.radians(grot))
+for p_i, (px_p, py_p, pw, ph, pr) in enumerate([
+        (-18.0, -50.0, 7.0, 3.2, 4.0), (12.0, -52.5, 5.0, 2.4, -3.0),
+        (-40.0, -6.0, 2.6, 6.0, 90.0), (52.0, +8.0, 2.6, 7.0, 90.0),
+        (-6.0, +48.0, 6.0, 2.6, 8.0), (30.0, +47.0, 5.0, 2.6, -6.0)]):
+    add_box("road_patch", px_p, py_p, -0.079, pw, ph, 0.004, rot_z=math.radians(pr))
+# Low bollards protecting the forecourt sidewalk (Via d'Aragona)
+for bx_b in range(-30, 31, 6):
+    add_cyl_z("fence_black", float(bx_b), -41.95, -0.08, 0.72, 0.055, segs=10)
+    add_cyl_z("trani_joint", float(bx_b), -41.95, 0.72, 0.80, 0.07, segs=10)
+# Bike racks (rastrelliere) beside the main entrance
+for rx in (-17.5, -15.2):
+    add_rod("pv_frame", (rx, -40.0, 0.0), (rx, -40.0, 0.74), radius=0.028, segs=8)
+    add_rod("pv_frame", (rx, -39.4, 0.0), (rx, -39.4, 0.74), radius=0.028, segs=8)
+    add_rod("pv_frame", (rx, -40.0, 0.74), (rx, -39.4, 0.74), radius=0.028, segs=8)
+
+
 # Red Asphalt Cycle Lanes along Via Ruggiero Vitrani (crop_D!) & Via Alfredo Casardi
 add_box_mm("bike_lane_red", +47.5, -41.0, -0.078, +49.3, +38.5, -0.068)
 add_box_mm("court_line",    +49.35,-41.0, -0.075, +49.47,+38.5, -0.065)
@@ -1547,25 +1936,73 @@ for dy_m in range(-36, 38, 7):
 
 
 def add_parked_car(x, y, rot_z=0.0, body_mat="car_silver"):
-    """Clean, architectural-scale parked car (4.15m x 1.76m) observed in SAT_06 & SAT_07."""
-    add_box(body_mat,      x, y, 0.42, 4.15, 1.76, 0.58, rot_z=rot_z)
-    add_box(body_mat,      x - 0.18 * math.cos(rot_z), y - 0.18 * math.sin(rot_z), 0.96, 2.25, 1.54, 0.54, rot_z=rot_z)
-    add_box("glass_clear", x - 0.18 * math.cos(rot_z), y - 0.18 * math.sin(rot_z), 0.98, 2.30, 1.58, 0.42, rot_z=rot_z)
-    for wx_o in (-1.30, +1.30):
-        for wy_o in (-0.82, +0.82):
-            wx = x + wx_o * math.cos(rot_z) - wy_o * math.sin(rot_z)
-            wy = y + wx_o * math.sin(rot_z) + wy_o * math.cos(rot_z)
-            add_box("fence_black", wx, wy, 0.24, 0.62, 0.22, 0.48, rot_z=rot_z)
+    """Street-parked hatchback/sedan (4.30 x 1.78 m) with round tyres, glazing,
+    lights, mirrors and plates — no floating slabs, wheels touching the asphalt."""
+    c, s = math.cos(rot_z), math.sin(rot_z)
+
+    def P(px, py):
+        return (x + px * c - py * s, y + px * s + py * c)
+
+    def B(mat, px, py, pz, sx, sy, sz, extra_rot=0.0, rx=0.0):
+        bx, by = P(px, py)
+        add_box(mat, bx, by, pz, sx, sy, sz, rot_z=rot_z + extra_rot, rot_x=rx)
+
+    # Lower body: one continuous volume from sill to shoulder line (no floating decks)
+    B("car_dark", 0.00, 0.0, 0.28, 4.32, 1.80, 0.10)     # underbody shadow line
+    B(body_mat, 0.00, 0.0, 0.58, 4.24, 1.78, 0.52)       # 0.32 .. 0.84 sills to shoulder
+    B(body_mat, 0.00, 0.0, 0.90, 4.10, 1.74, 0.16)       # 0.82 .. 0.98 shoulder
+    B(body_mat, 0.00, 0.0, 0.38, 4.10, 1.70, 0.14)       # rocker / sill trim
+
+    # Greenhouse: glass volume + roof cap, joined to the shoulder (no gap, no open deck)
+    B("car_glass", -0.08, 0.0, 1.21, 2.14, 1.62, 0.46)   # 0.98 .. 1.44
+    B(body_mat, -0.08, 0.0, 1.46, 2.00, 1.58, 0.07)      # roof skin 1.42 .. 1.50
+    B("car_glass", 1.04, 0.0, 1.14, 0.70, 1.50, 0.34, rx=math.radians(26.0))   # raked windscreen
+    B("car_glass", -1.22, 0.0, 1.16, 0.64, 1.50, 0.32, rx=math.radians(-30.0)) # backlight
+    # A/B/C pillars so the glazing reads as separate panes
+    for px_p, pz_p in ((1.12, 1.20), (0.02, 1.22), (-1.26, 1.20)):
+        B(body_mat, px_p, 0.0, pz_p, 0.09, 1.64, 0.46)
+    B(body_mat, 0.90, 0.84, 1.21, 1.90, 0.05, 0.44)      # side belt line
+    B(body_mat, 0.90, -0.84, 1.21, 1.90, 0.05, 0.44)
+    # Bonnet and tailgate panel gaps only (thin, flush)
+    B(body_mat, 1.62, 0.0, 0.985, 0.03, 1.72, 0.03)
+    B(body_mat, -1.70, 0.0, 0.985, 0.03, 1.72, 0.03)
+
+    # Wheels: real round tyres + rims, sitting exactly on the road (Z = 0)
+    for wx_o in (1.36, -1.36):
+        for wy_o in (-0.86, 0.86):
+            a0 = P(wx_o, wy_o - 0.11)
+            a1 = P(wx_o, wy_o + 0.11)
+            add_rod("car_tyre", (a0[0], a0[1], 0.33), (a1[0], a1[1], 0.33), radius=0.33, segs=16)
+            # hub cap as a short fat cylinder on the outer face
+            h0 = P(wx_o, wy_o + 0.112)
+            h1 = P(wx_o, wy_o + 0.150)
+            add_rod("pv_frame", (h0[0], h0[1], 0.33), (h1[0], h1[1], 0.33), radius=0.19, segs=12)
+    # Wheel arches (dark trim)
+    for wx_o in (1.36, -1.36):
+        for wy_o in (-0.89, 0.89):
+            ax, ay = P(wx_o, wy_o)
+            add_box("car_tyre", ax, ay, 0.42, 0.78, 0.06, 0.36, rot_z=rot_z)
+
+    # Lights, plates and mirrors
+    B("sign_white", 2.12, -0.58, 0.80, 0.10, 0.38, 0.16)   # headlight L
+    B("sign_white", 2.12, +0.58, 0.80, 0.10, 0.38, 0.16)   # headlight R
+    B("car_red", -2.16, -0.62, 0.86, 0.08, 0.30, 0.18)     # tail light L
+    B("car_red", -2.16, +0.62, 0.86, 0.08, 0.30, 0.18)     # tail light R
+    B("sign_white", 2.18, 0.0, 0.62, 0.05, 0.44, 0.12)     # front plate
+    B("sign_white", -2.20, 0.0, 0.66, 0.05, 0.44, 0.12)    # rear plate
+    for wy_o in (-0.92, 0.92):
+        mx, my = P(0.62, wy_o)
+        add_box("car_dark", mx, my, 1.16, 0.16, 0.12, 0.10, rot_z=rot_z)
 
 
 # Perpendicular & Parallel Parking Bays + Cars along Via Liberta (SAT_06), Via Casardi (SAT_07) & Via d'Aragona (SAT_03)
-car_mats_cycle = ["sign_white", "car_silver", "car_blue", "fence_black", "flag_red"]
-for idx_p, px_s in enumerate(range(-24, 24, 3)):
+car_mats_cycle = ["car_white", "car_silver", "car_blue", "car_dark", "car_red"]
+for idx_p, px_s in enumerate(range(-24, 24, 5)):
     add_box("court_line", float(px_s) - 1.45, +40.9, -0.072, 0.10, 4.2, 0.01)
     if idx_p % 2 == 0:
         add_parked_car(float(px_s), +40.9, rot_z=math.radians(90.0), body_mat=car_mats_cycle[idx_p % 5])
 
-for idx_w, py_w in enumerate(range(-30, 32, 7)):
+for idx_w, py_w in enumerate(range(-30, 32, 9)):
     add_box("court_line", -58.1, float(py_w) - 2.8, -0.072, 2.1, 0.10, 0.01)
     if idx_w % 3 != 1:
         add_parked_car(-58.2, float(py_w), rot_z=math.radians(90.0), body_mat=car_mats_cycle[(idx_w + 2) % 5])
@@ -1580,9 +2017,9 @@ for idx_a, px_a in enumerate((-32.0, -20.0, -8.0, +16.0, +24.0, +32.0)):
     add_parked_car(float(px_a), -50.5, rot_z=0.0, body_mat=car_mats_cycle[(idx_a + 3) % 5])
 
 # Parking bay lines + parked cars along Via Ruggiero Vitrani (Street View board 2!)
-for py_bay in range(-36, 38, 6):
+for py_bay in range(-36, 38, 5):
     add_box("court_line", +52.0, float(py_bay), -0.072, 4.5, 0.10, 0.01)
-for idx_v, py_v in enumerate((-24.0, -12.0, +8.0, +20.0, +30.0)):
+for idx_v, py_v in enumerate((-26.0, -13.0, +9.0, +24.0)):
     add_parked_car(+52.0, float(py_v), rot_z=math.radians(90.0), body_mat=car_mats_cycle[(idx_v + 1) % 5])
 
 # Traffic signs: blue parking signs, red no-entry discs & bike-lane signs (Street View!)
@@ -1612,24 +2049,97 @@ for bin_i, bmat in enumerate(("desk_blue", "plaque_yellow", "fence_black")):
 add_palm_tree(+43.0, +24.5, height=5.8)
 add_palm_tree(+43.4, +28.2, height=4.9)
 
-# Surrounding Neighboring Urban Blocks of Barletta (verified in crop_D & OSM, positioned outside camera cones!):
-#   1) 2-Story Ochre-Yellow Neighboring School Building across Via Vitrani SE (visible in crop_D bottom-right!)
-add_box_mm("ctx_ochre",   +60.5,  +4.0, 0.0, +76.5, +46.0,  8.8)
-add_box_mm("trani_stone", +60.3,  +3.8, 8.8, +76.7, +46.2,  9.15)
-for cy_win in range(8, 44, 5):
-    for cz_win in (2.4, 6.0):
-        add_box("frame_dark", +60.45, float(cy_win), cz_win, 0.12, 1.85, 1.95)
-#   2) 5-Story Modern Cream Residential Apartment Block with Balconies across Via Vitrani NE (crop_D top-center!)
-add_box_mm("ctx_cream",   +60.5, -48.0, 0.0, +76.5, -10.0, 16.5)
-for bz_fl in (3.4, 6.6, 9.8, 13.0):
-    for by_bl in (-42.0, -30.0, -18.0):
-        add_box("trani_stone", +59.6, by_bl, bz_fl, 1.8, 7.2, 0.22)
-        add_box("pv_frame",    +58.75,by_bl, bz_fl + 0.52, 0.08, 7.2, 0.92)
-#   3) Low-rise Residential Context Blocks across Via Casardi (West) & Via Liberta (South)
-add_box_mm("ctx_cream",   -76.5, -44.0, 0.0, -61.5,  -6.0, 12.2)
-add_box_mm("stucco_vitrani",-76.5, +4.0, 0.0, -61.5, +44.0, 10.6)
-add_box_mm("ctx_cream",   -36.0, +54.0, 0.0,  -4.0, +66.5, 11.8)
-add_box_mm("ctx_ochre",    +4.0, +54.0, 0.0, +38.0, +66.5, 11.2)
+# Surrounding Neighboring Urban Blocks of Barletta (verified in crop_D & OSM, positioned outside camera cones!)
+def ctx_window_grid(plane, face, u0, u1, u_step, z_list, win_w=1.70, win_h=1.95,
+                    facing=+1.0, sill=True):
+    """Windows (recessed glass + light frame + stone sill) on a neighbouring facade,
+    so the context blocks read as real buildings instead of blank white boxes."""
+    u = u0
+    while u <= u1 - win_w * 0.5:
+        for z_c in z_list:
+            if plane == "x":
+                # facade plane normal along +X (facing) at X = face
+                gx = face + facing * 0.06
+                add_box("ctx_window", gx, u, z_c, 0.10, win_w, win_h)
+                add_box("sign_white", gx + facing * 0.02, u, z_c, 0.05, win_w + 0.16, win_h + 0.16)
+                add_box("ctx_window", gx + facing * 0.03, u, z_c, 0.10, win_w, win_h)
+                if sill:
+                    add_box("trani_joint", gx + facing * 0.10, u, z_c - win_h * 0.5 - 0.06,
+                            0.24, win_w + 0.26, 0.10)
+                # vertical mullion
+                add_box("sign_white", gx + facing * 0.05, u, z_c, 0.04, 0.07, win_h)
+            else:
+                gy = face + facing * 0.06
+                add_box("ctx_window", u, gy, z_c, win_w, 0.10, win_h)
+                add_box("sign_white", u, gy + facing * 0.02, z_c, win_w + 0.16, 0.05, win_h + 0.16)
+                add_box("ctx_window", u, gy + facing * 0.03, z_c, win_w, 0.10, win_h)
+                if sill:
+                    add_box("trani_joint", u, gy + facing * 0.10, z_c - win_h * 0.5 - 0.06,
+                            win_w + 0.26, 0.24, 0.10)
+                add_box("sign_white", u, gy + facing * 0.05, z_c, 0.07, 0.04, win_h)
+        u += u_step
+
+
+#   1) 2-storey ochre-yellow school building across Via Vitrani (SE): windows, plinth, cornice
+add_box_mm("ctx_ochre",   +60.5,  +4.0, 0.0, +76.5, +46.0,  8.80)
+add_box_mm("rustic_base", +60.4,  +3.9, 0.0, +76.6, +46.1,  1.10)
+add_box_mm("trani_stone", +60.3,  +3.8, 8.80, +76.7, +46.2,  9.15)
+add_box_mm("cornice_red", +60.25, +3.75, 9.15, +76.75, +46.25, 9.38)
+ctx_window_grid("x", +60.5, +8.0, +42.0, 4.6, (2.55, 6.05), facing=-1.0)
+add_box_mm("ctx_cream", +60.5, +20.0, 0.0, +60.42, +24.0, 2.60)   # recessed entrance
+#   2) 5-storey cream apartment block with real balconies across Via Vitrani (NE)
+add_box_mm("ctx_cream",   +60.5, -48.0, 0.0, +76.5, -10.0, 16.50)
+add_box_mm("trani_stone", +60.3, -48.2, 16.50, +76.7, -9.8, 16.90)
+ctx_window_grid("x", +60.5, -44.0, -14.0, 3.6, (2.6, 5.7, 8.8, 11.9, 15.0), facing=-1.0)
+for bz_fl in (4.05, 7.15, 10.25, 13.35):
+    for by_bl in (-40.5, -28.5, -16.5):
+        add_box("trani_stone", +59.55, by_bl, bz_fl, 1.90, 7.20, 0.22)     # balcony slab
+        add_box("pv_frame",    +58.72, by_bl, bz_fl + 0.58, 0.07, 7.20, 1.05)  # handrail
+        for by_p in (-3.4, -1.1, 1.1, 3.4):
+            add_box("pv_frame", +58.72, by_bl + by_p, bz_fl + 0.30, 0.05, 0.05, 0.62)
+        add_box("pv_frame",    +58.72, by_bl - 3.58, bz_fl + 0.30, 0.05, 0.05, 0.62)
+        add_box("pv_frame",    +58.72, by_bl + 3.58, bz_fl + 0.30, 0.05, 0.05, 0.62)
+# North-side sidewalk in front of the opposite frontage (with kerb)
+add_box_mm("paving_light", -90.0, -80.0, -0.08, +90.0, -78.0, 0.00)
+for kx in range(-90, 90, 1):
+    add_box_mm("kerb_stone", float(kx), -78.18, -0.30, float(kx + 0.94), -78.00, 0.02)
+
+#   2b) Urban frontage on the NORTH side of Via d'Aragona (opposite the school):
+#       in Street View the street is closed by continuous apartment blocks, not empty sky.
+for nx0, nx1, nh, nmat in [(-84.0, -46.0, 17.2, "ctx_cream"),
+                           (-44.0, -12.0, 15.0, "ctx_ochre"),
+                           (-10.0, +22.0, 18.4, "ctx_cream"),
+                           (+24.0, +58.0, 16.0, "ctx_ochre"),
+                           (+60.0, +86.0, 17.8, "ctx_cream")]:
+    add_box_mm(nmat, nx0, -90.0, 0.0, nx1, -80.0, nh)
+    add_box_mm("trani_stone", nx0 - 0.2, -90.2, nh, nx1 + 0.2, -79.8, nh + 0.45)
+    add_box_mm("rustic_base", nx0, -80.1, 0.0, nx1, -79.8, 1.20)
+    # Entrance recess at street level
+    midx = 0.5 * (nx0 + nx1)
+    add_box_mm("ctx_window", midx - 1.5, -80.4, 0.0, midx + 1.5, -79.9, 3.30)
+    ctx_window_grid("y", -80.0, nx0 + 3.0, nx1 - 3.0, 4.4,
+                    (2.6, 5.9, 9.2, 12.5, 15.6), facing=+1.0)
+    # Continuous balcony band on the 2nd floor line
+    add_box("trani_stone", 0.5 * (nx0 + nx1), -79.55, 5.15, (nx1 - nx0) - 3.0, 0.70, 0.20)
+    add_box("balcony_rail", 0.5 * (nx0 + nx1), -79.25, 5.62, (nx1 - nx0) - 3.0, 0.06, 0.95)
+
+#   3) Low-rise residential blocks across Via Casardi (West) & Via Liberta (South)
+add_box_mm("ctx_cream",   -76.5, -44.0, 0.0, -61.5,  -6.0, 12.20)
+add_box_mm("trani_stone", -76.7, -44.2, 12.20, -61.3, -5.8, 12.55)
+ctx_window_grid("x", -61.5, -41.0, -9.0, 3.8, (2.5, 5.6, 8.7, 11.4), facing=+1.0)
+for bz_fl in (4.0, 7.1, 10.2):
+    for by_bl in (-36.0, -22.0):
+        add_box("trani_stone", -60.85, by_bl, bz_fl, 1.10, 5.4, 0.18)
+        add_box("balcony_rail", -59.32, by_bl, bz_fl + 0.52, 0.05, 5.4, 0.95)
+add_box_mm("stucco_vitrani",-76.5, +4.0, 0.0, -61.5, +44.0, 10.60)
+add_box_mm("trani_stone", -76.7, +3.8, 10.60, -61.3, +44.2, 10.92)
+ctx_window_grid("x", -61.5, +7.0, +41.0, 4.2, (2.5, 5.4, 8.3), facing=+1.0)
+add_box_mm("ctx_cream",   -36.0, +54.0, 0.0,  -4.0, +66.5, 11.80)
+add_box_mm("trani_stone", -36.2, +53.8, 11.80, -3.8, +66.7, 12.12)
+ctx_window_grid("y", +54.0, -33.0, -7.0, 3.9, (2.6, 5.7, 8.8), facing=-1.0)
+add_box_mm("ctx_ochre",    +4.0, +54.0, 0.0, +38.0, +66.5, 11.20)
+add_box_mm("trani_stone",  +3.8, +53.8, 11.20, +38.2, +66.7, 11.52)
+ctx_window_grid("y", +54.0, +7.0, +35.0, 4.0, (2.6, 5.7, 8.8), facing=-1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1677,25 +2187,84 @@ bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
 world = bpy.data.worlds.new("CasardiSky")
 scene.world = world
 world.use_nodes = True
-bg = world.node_tree.nodes.get("Background")
-bg.inputs["Color"].default_value = (0.60, 0.75, 0.95, 1.0)
-bg.inputs["Strength"].default_value = 1.15
+_wn = world.node_tree
+# Two backgrounds mixed by "Is Camera Ray": the camera sees a fully bright physical sky,
+# while ambient lighting stays at a photographic level (otherwise the sky washes out grey).
+bg = _wn.nodes.get("Background")
+bg_amb = _wn.nodes.new("ShaderNodeBackground")
+bg_amb.location = (bg.location.x, bg.location.y - 220)
+mix_env = _wn.nodes.new("ShaderNodeMixShader")
+mix_env.location = (bg.location.x + 260, bg.location.y - 60)
+lp = _wn.nodes.new("ShaderNodeLightPath")
+lp.location = (bg.location.x - 240, bg.location.y + 260)
+out_node = _wn.nodes.get("World Output")
+# Below the horizon the physical sky returns a dark "ground hemisphere": replace it with
+# a soft urban ground tone so high cameras see a continuous horizon instead of a grey slab.
+bg_gnd = _wn.nodes.new("ShaderNodeBackground")
+bg_gnd.location = (bg.location.x, bg.location.y + 220)
+bg_gnd.inputs["Color"].default_value = (0.60, 0.60, 0.585, 1.0)
+bg_gnd.inputs["Strength"].default_value = 1.0
+geo_w = _wn.nodes.new("ShaderNodeNewGeometry")
+geo_w.location = (bg.location.x - 620, bg.location.y + 60)
+sep_w = _wn.nodes.new("ShaderNodeSeparateXYZ")
+sep_w.location = (bg.location.x - 440, bg.location.y + 60)
+_wn.links.new(geo_w.outputs["Incoming"], sep_w.inputs["Vector"])
+mr_w = _wn.nodes.new("ShaderNodeMapRange")
+mr_w.location = (bg.location.x - 260, bg.location.y + 60)
+mr_w.inputs["From Min"].default_value = -0.035
+mr_w.inputs["From Max"].default_value = 0.005
+mr_w.inputs["To Min"].default_value = 0.0
+mr_w.inputs["To Max"].default_value = 1.0
+_wn.links.new(sep_w.outputs["Z"], mr_w.inputs["Value"])
+mix_hz = _wn.nodes.new("ShaderNodeMixShader")
+mix_hz.location = (bg.location.x + 120, bg.location.y + 160)
+_wn.links.new(mr_w.outputs["Result"], mix_hz.inputs["Fac"])
+_wn.links.new(bg_gnd.outputs["Background"], mix_hz.inputs[1])
+_wn.links.new(bg.outputs["Background"], mix_hz.inputs[2])
 
+_wn.links.new(lp.outputs["Is Camera Ray"], mix_env.inputs["Fac"])
+_wn.links.new(bg_amb.outputs["Background"], mix_env.inputs[1])
+_wn.links.new(mix_hz.outputs["Shader"], mix_env.inputs[2])
+_wn.links.new(mix_env.outputs["Shader"], out_node.inputs["Surface"])
+
+# Physically-based Mediterranean sky (Nishita): real blue gradient, warm haze band at
+# the horizon and correct aerial perspective instead of a flat grey backdrop.
+SKY_ELEV = 46.0     # sun height above horizon (deg)
+SKY_AZIM = -62.0    # sun azimuth measured from +X (deg) -> light rakes the Via d'Aragona front
+sky_tex = _wn.nodes.new("ShaderNodeTexSky")
+sky_tex.sky_type = "NISHITA"
+sky_tex.sun_disc = False
+sky_tex.sun_elevation = math.radians(SKY_ELEV)
+sky_tex.sun_rotation = math.radians(SKY_AZIM)
+sky_tex.altitude = 40.0
+sky_tex.air_density = 1.0
+sky_tex.dust_density = 0.55
+sky_tex.ozone_density = 1.0
+_wn.links.new(sky_tex.outputs["Color"], bg.inputs["Color"])
+bg.inputs["Strength"].default_value = 0.16
+_wn.links.new(sky_tex.outputs["Color"], bg_amb.inputs["Color"])
+bg_amb.inputs["Strength"].default_value = 0.26
+
+# Main sun matching the sky: crisp, slightly warm, 0.53 deg angular size (real sun)
 sun_data = bpy.data.lights.new(name="Sun_Main", type="SUN")
-sun_data.energy = 3.8
-sun_data.color = (1.0, 0.96, 0.90)
-sun_data.angle = math.radians(1.6)
+sun_data.energy = 4.10
+sun_data.color = (1.0, 0.955, 0.90)
+sun_data.angle = math.radians(0.53)
 sun_obj = bpy.data.objects.new(name="Sun_Main", object_data=sun_data)
 scene.collection.objects.link(sun_obj)
-sun_obj.rotation_euler = (math.radians(45.0), math.radians(16.0), math.radians(146.0))
+_e, _a = math.radians(SKY_ELEV), math.radians(SKY_AZIM)
+_sun_to = Vector((math.cos(_e) * math.cos(_a), math.cos(_e) * math.sin(_a), math.sin(_e)))
+sun_obj.rotation_euler = _sun_to.to_track_quat("Z", "Y").to_euler()
 
-fill_data = bpy.data.lights.new(name="Sun_Fill", type="SUN")
-fill_data.energy = 1.15
-fill_data.color = (0.88, 0.93, 1.0)
-fill_data.angle = math.radians(8.0)
-fill_obj = bpy.data.objects.new(name="Sun_Fill", object_data=fill_data)
+# Very soft sky-bounce fill so the shaded south/west elevations are not black
+fill_data = bpy.data.lights.new(name="Sky_Fill", type="SUN")
+fill_data.energy = 0.34
+fill_data.color = (0.80, 0.87, 1.0)
+fill_data.angle = math.radians(35.0)
+fill_data.use_shadow = False
+fill_obj = bpy.data.objects.new(name="Sky_Fill", object_data=fill_data)
 scene.collection.objects.link(fill_obj)
-fill_obj.rotation_euler = (math.radians(55.0), math.radians(-12.0), math.radians(-35.0))
+fill_obj.rotation_euler = (-_sun_to).to_track_quat("Z", "Y").to_euler()
 
 # Warm interior area/point lights in Atrium, Exedra, Corridors & Featured Classroom for crisp noise-free renders!
 for idx_l, (lx, ly, lz, pwr) in enumerate([
@@ -1719,20 +2288,75 @@ for idx_l, (lx, ly, lz, pwr) in enumerate([
     po.location = (lx, ly, lz)
     scene.collection.objects.link(po)
 
-bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
-
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.use_denoising = False
-scene.cycles.max_bounces = 6
-scene.cycles.diffuse_bounces = 2
-scene.cycles.glossy_bounces = 2
-scene.cycles.transparent_max_bounces = 6
-scene.cycles.sample_clamp_direct = 8.0
-scene.cycles.sample_clamp_indirect = 3.2
-scene.render.resolution_x = 1600
-scene.render.resolution_y = 1000
+scene.cycles.use_denoising = True
+try:
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_prefilter = "FAST"
+except Exception:
+    pass
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = 0.012
+scene.cycles.max_bounces = 8
+scene.cycles.diffuse_bounces = 4
+scene.cycles.glossy_bounces = 4
+scene.cycles.transmission_bounces = 8
+scene.cycles.transparent_max_bounces = 10
+scene.cycles.sample_clamp_direct = 24.0
+scene.cycles.sample_clamp_indirect = 6.0
+scene.cycles.caustics_reflective = False
+scene.cycles.caustics_refractive = False
+scene.cycles.blur_glossy = 1.0
+scene.render.resolution_x = 1440
+scene.render.resolution_y = 900
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.color_depth = "8"
+scene.render.film_transparent = False
 scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+try:
+    scene.view_settings.look = "AgX - Medium High Contrast"
+except Exception:
+    pass
+scene.view_settings.exposure = 0.02
+
+# --- Photographic aerial perspective: depth-driven haze in the compositor ---
+scene.view_layers[0].use_pass_z = True
+scene.use_nodes = True
+_cnt = scene.node_tree
+for _n in list(_cnt.nodes):
+    _cnt.nodes.remove(_n)
+_rl = _cnt.nodes.new("CompositorNodeRLayers")
+_rl.location = (-600, 0)
+_mapv = _cnt.nodes.new("CompositorNodeMapRange")
+_mapv.location = (-380, -180)
+_mapv.inputs["From Min"].default_value = 55.0
+_mapv.inputs["From Max"].default_value = 520.0
+_mapv.inputs["To Min"].default_value = 0.0
+_mapv.inputs["To Max"].default_value = 0.42
+_cnt.links.new(_rl.outputs["Depth"], _mapv.inputs["Value"])
+# Only geometry inside 540 m gets haze: the sky and the far ground stay untouched.
+_mask = _cnt.nodes.new("CompositorNodeMath")
+_mask.location = (-380, -360)
+_mask.operation = "LESS_THAN"
+_mask.inputs[1].default_value = 540.0
+_cnt.links.new(_rl.outputs["Depth"], _mask.inputs[0])
+_fac = _cnt.nodes.new("CompositorNodeMath")
+_fac.location = (-250, -260)
+_fac.operation = "MULTIPLY"
+_fac.inputs[0].default_value = 1.0
+_cnt.links.new(_mapv.outputs["Value"], _fac.inputs[0])
+_cnt.links.new(_mask.outputs["Value"], _fac.inputs[1])
+_mixh = _cnt.nodes.new("CompositorNodeMixRGB")
+_mixh.location = (-160, 0)
+_mixh.blend_type = "MIX"
+_mixh.inputs[2].default_value = (0.70, 0.725, 0.755, 1.0)
+_cnt.links.new(_fac.outputs["Value"], _mixh.inputs[0])
+_cnt.links.new(_rl.outputs["Image"], _mixh.inputs[1])
+_comp = _cnt.nodes.new("CompositorNodeComposite")
+_comp.location = (80, 0)
+_cnt.links.new(_mixh.outputs["Image"], _comp.inputs["Image"])
 
 cam_data = bpy.data.cameras.new("RenderCam")
 cam_obj = bpy.data.objects.new("RenderCam", cam_data)
@@ -1749,23 +2373,42 @@ def look_at(cam, pos, target, lens_mm=30.0):
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
 
-import os
+import json
 VIEWS = [
-    ("render_01_front_via_aragona.png",      (  0.0, -96.0, 12.8), (  0.0, -30.5,  6.8), 28.0, 30),
-    ("render_02_pronao_ingresso_100.png",    ( -6.8, -50.5,  6.5), (  0.0, -31.5,  7.8), 32.0, 32),
-    ("render_03_birdseye_3q_NE.png",         (+82.0, -86.0, 50.0), (  0.0,  -1.0,  4.5), 31.0, 30),
-    ("render_04_birdseye_3q_SW.png",         (-84.0, +88.0, 50.0), (  0.0,  +1.0,  4.5), 31.0, 30),
-    ("render_05_cortile_canestri_esedra.png",( -3.5, +14.5, 10.5), ( -9.2,  -8.0,  4.2), 24.0, 32),
-    ("render_06_zenith_coperture.png",       (  0.0,  -1.0,162.0), (  0.0,   0.0,  0.0), 33.0, 28),
-    ("render_07_interno_corridoio_aule.png", (-29.35,-18.8,  2.72),(-33.4,  -6.0,  2.42),19.0, 44),
-    ("render_08_interno_atrio_esedra.png",   ( -2.2, -29.2,  2.72),( +0.6, -16.8,  2.85),19.0, 44),
+    ("render_01_front_via_aragona.png",      (-41.0, -68.5, 15.5), ( +3.0, -30.0,  7.2), 34.0, 40),
+    ("render_02_pronao_ingresso_100.png",    ( -8.5, -52.5,  7.2), (  0.0, -31.5,  7.8), 34.0, 48),
+    ("render_03_birdseye_3q_NE.png",         (+82.0, -86.0, 50.0), (  0.0,  -1.0,  4.5), 31.0, 32),
+    ("render_04_birdseye_3q_SW.png",         (-84.0, +88.0, 50.0), (  0.0,  +1.0,  4.5), 31.0, 32),
+    ("render_05_cortile_canestri_esedra.png",( -3.5, +14.5, 10.5), ( -9.2,  -8.0,  4.2), 24.0, 40),
+    ("render_06_zenith_coperture.png",       (  0.0,  -1.0,162.0), (  0.0,   0.0,  0.0), 33.0, 32),
+    ("render_07_interno_corridoio_aule.png", (-29.35,-18.8,  2.72),(-33.4,  -6.0,  2.42),19.0, 48),
+    ("render_08_interno_atrio_esedra.png",   ( -2.2, -29.2,  2.72),( +0.6, -16.8,  2.85),19.0, 48),
+    ("render_09_via_vitrani_est.png",        (+56.5, -33.0,  9.0), (+40.5, +6.0,   7.6), 30.0, 40),
+    ("render_10_via_liberta_sud.png",        (+23.0, +47.5,  8.6), ( -8.0, +34.5,  7.2), 30.0, 40),
 ]
 
+import os
+with open(OUT_DIR / "views.json", "w") as fh:
+    json.dump([{"file": v[0], "pos": v[1], "target": v[2], "lens": v[3], "samples": v[4]} for v in VIEWS], fh, indent=2)
+
+# Render config is written into the .blend so a single view can be re-rendered in its
+# own process (keeps peak RAM under control on small machines).
+scene.cycles.samples = 32
+look_at(cam_obj, VIEWS[0][1], VIEWS[0][2], lens_mm=VIEWS[0][3])
+bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+print("SAVED BLEND WITH CAMERA + RENDER CONFIG")
+
 only_set = set(os.environ.get("ONLY_RENDERS", "").split(",")) if os.environ.get("ONLY_RENDERS") else None
+test_spp = int(os.environ.get("TEST_SAMPLES", "0") or 0)
+if os.environ.get("TEST_RES"):
+    _rx, _ry = os.environ["TEST_RES"].split("x")
+    scene.render.resolution_x, scene.render.resolution_y = int(_rx), int(_ry)
 for fname, cpos, ctgt, flens, n_samp in VIEWS:
+    if os.environ.get("SKIP_RENDERS") == "1":
+        break
     if only_set and not any(tag in fname for tag in only_set):
         continue
-    scene.cycles.samples = n_samp
+    scene.cycles.samples = test_spp if test_spp else n_samp
     look_at(cam_obj, cpos, ctgt, lens_mm=flens)
     out_img = OUT_DIR / fname
     scene.render.filepath = str(out_img)

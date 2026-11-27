@@ -47,8 +47,9 @@ I token GitHub e qualunque altra credenziale sono memorizzati **fuori dal reposi
 
 - **Archivio fotografico**: **961 immagini indicizzate** in `00_MASTER_INDEX/images.csv` (**656 Sede Centrale** + 305 Non Classificato), superando la soglia di 500 fotografie qualificate.
 - **Rilievo perimetrale e satellitare**: **646 viste georeferenziate** in `01_SEDE_CENTRALE/RILIEVO_STREETVIEW_SATELLITE/` e `00_MASTER_INDEX/streetview_survey_index.csv` lungo Via Ferdinando I d'Aragona, Via Ruggiero Vitrani, Via Libertà e Via Alfredo Casardi + viste satellitari/ortofoto. Fonti senza registrazione documentate in `08_REPORT/streetview_sources_plan.md`.
-- **Modello 3D completo v2 ad alto dettaglio in Blender 4.3.2 (ZERO foto incollate, contesto urbano + interni camminabili)**:
-  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.glb` (**13,45 MB**, **44 mesh PBR**, **155.952 vertici Blender / 252.494 triangoli glTF**, vetro trasparente `BLEND`, esterni estratti 1:1 dalle foto Maps/Satellite, canestri FIP regolamentari, contesto stradale/urbano tutto intorno e interni completi camminabili con Atrio, scale, Esedra, corridoi ad anello e ~28 stanze arredate)
-  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.blend` (**9,27 MB**, file nativo Blender 4.3.2)
-  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.obj` + `.mtl` (**9,5 MB**)
-  - 8 Render Cycles 1600×1000 (esterni, cortile/canestri e interni camminabili): `render_01_front_via_aragona.png` .. `render_08_interno_atrio_esedra.png`
+- **Modello 3D completo v4 fotorealistico in Blender 4.3.2 (ZERO foto incollate, materiali procedurali + luce solare fisica + contesto urbano + interni camminabili)**:
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.glb` (**29,95 MB**, **58 mesh PBR procedurali**, **282.042 vertici Blender / 477.602 triangoli glTF**, vetro trasparente `BLEND`, materiali con grana procedurale (intonaco, travertino, asfalto, lastricato, corteccia, foglie, metalli, vernici auto), cielo fisico Nishita + sole a 0,53°, foschia atmosferica su profondità, sagrato a gradoni con parapetti, cordoli/caditoie/chiusini/rastrelliere, isolati vicini con facciate vere e fronte urbano su Via d'Aragona, pini d'Aleppo e palme ricostruiti, auto con ruote e vetri, e interni completi camminabili con Atrio, scale, Esedra, corridoi ad anello e ~28 stanze arredate)
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.blend` (**21,49 MB**, file nativo Blender 4.3.2 autosufficiente: camera, luci, cielo e compositing inclusi)
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.obj` + `.mtl` (**19 MB**)
+  - **10 render Cycles 1440×900** con denoise OIDN (4 vie + cortile + coperture + 2 interni): `render_01_front_via_aragona.png` .. `render_10_via_liberta_sud.png`
+  - `01_SEDE_CENTRALE/SKETCH_3D/render_view.py` + `views.json`: rigenera una singola vista in un processo dedicato (memoria controllata)

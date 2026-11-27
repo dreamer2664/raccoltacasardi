@@ -3,7 +3,7 @@
   - Valid GLB (glTF 2.0 binary) + OBJ/MTL companions + Blender .blend source
   - Confirm ZERO photo textures / embedded images in casardi_sede_centrale.glb
   - Confirm real transparent window material (alphaMode == 'BLEND')
-  - Confirm all 8 high-res Cycles verification renders (exterior + courtyard + walkable interiors)
+  - Confirm all 10 high-res Cycles verification renders (4 street elevations + courtyard + walkable interiors)
 """
 import json
 import struct
@@ -79,6 +79,8 @@ expected_renders = [
     "render_06_zenith_coperture.png",
     "render_07_interno_corridoio_aule.png",
     "render_08_interno_atrio_esedra.png",
+    "render_09_via_vitrani_est.png",
+    "render_10_via_liberta_sud.png",
 ]
 for rname in expected_renders:
     rp = SKETCH / rname
