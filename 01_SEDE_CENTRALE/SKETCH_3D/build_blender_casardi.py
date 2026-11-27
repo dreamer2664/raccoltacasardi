@@ -2281,7 +2281,7 @@ for idx_l, (lx, ly, lz, pwr) in enumerate([
     (+30.2,  -6.0, 4.6,  520.0),
 ]):
     pt = bpy.data.lights.new(name=f"IntLight_{idx_l}", type="POINT")
-    pt.energy = pwr
+    pt.energy = pwr * 0.42
     pt.color = (1.0, 0.96, 0.89)
     pt.shadow_soft_size = 1.1
     po = bpy.data.objects.new(name=f"IntLight_{idx_l}", object_data=pt)
