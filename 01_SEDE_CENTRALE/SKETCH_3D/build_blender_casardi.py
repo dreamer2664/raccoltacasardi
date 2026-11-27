@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Blender 4.3 architectural reconstruction of Liceo Classico Statale 'Alfredo Casardi'
-(Via Ferdinando I d'Aragona 100, Barletta — full perimeter block bounded by:
-  North: Via Ferdinando I d'Aragona
-  East:  Via Ruggiero Vitrani
-  South: Via Liberta
-  West:  Via Alfredo Casardi)
+"""Blender 4.3 High-Detail Architectural & Walkable Interior Reconstruction of
+Liceo Classico Statale 'Alfredo Casardi' — Via Ferdinando I d'Aragona 100, Barletta.
 
-STRICT DESIGN RULES:
-  - ZERO pasted photos / ZERO phototexturing on any mesh.
-  - 100% clean, hand-crafted 3D architectural geometry built in Blender (bpy + bmesh)
-    from visual & metric analysis of 646 Street View / Apple Look Around / Mapillary /
-    Satellite images + OpenStreetMap building footprints (ways 45379408 & 1432247006).
-  - Scale: 1 Blender unit = 1.00 meter.
-    Axes in Blender: X = West -> East, Y = North (-Y, main facade) -> South (+Y, Via Liberta), Z = Up.
+STRICT RULES:
+  - ZERO pasted photos / ZERO phototextures.
+  - Every exterior detail extracted from 1:1 visual inspection of the 646-image
+    Google Street View / Apple Look Around / Mapillary / Satellite survey:
+      * True cross-shaped raised central block merging into the semicircular courtyard Exedra
+      * Vertical rectangular stone fin/rostrum crowning both semicircular Trani stone piers
+      * Deep recessed square upper loggia with 3x3 champagne-gold mullions, railing & IT/EU flags
+      * Entrance portal with colored PON plaques, linear ceiling neon, white marble sign & open glazed inner doors
+      * Double-profile champagne-gold window frames, varied roller shutters, ground-floor security grilles, transparent glass
+      * Cornice floodlights on brackets, downspouts with collars, CCTV cameras, rooftop technical volume & skylights
+      * Regulation FIP basketball court (3-pt arcs, keys, gooseneck hoops, backboards, orange rims & nets) + volleyball court
+      * Courtyard twin side stairs & glass greenhouse, realistic Mediterranean umbrella pines, NE palm tree, streetlamps, crosswalks
+  - Full walkable generic interiors across all wings & floors:
+      * Grand Entrance Atrium with columns, reception & twin-flight monumental staircase
+      * Semicircular Ground Auditorium & First-Floor Aula Magna inside the Exedra
+      * Continuous C-ring walkable corridors on Ground & First Floor + South Block corridors & Indoor Gym
+      * ~28 classrooms, labs & offices around the corridors with openable doorways, desks, chairs & blackboards.
 """
 import math
 from pathlib import Path
@@ -23,10 +29,6 @@ from mathutils import Vector, Matrix
 OUT_DIR = Path("/home/user/raccoltacasardi/01_SEDE_CENTRALE/SKETCH_3D")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-
-# ---------------------------------------------------------------------------
-# Scene reset & PBR Material library (100% procedural / clean Principled BSDF)
-# ---------------------------------------------------------------------------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.unit_settings.system = "METRIC"
@@ -37,66 +39,89 @@ def srgb_to_lin(c):
     return tuple(((x / 255.0) ** 2.2) for x in c) + (1.0,)
 
 
-def make_mat(name, rgb255, roughness=0.65, metallic=0.0):
+def make_mat(name, rgb255, roughness=0.65, metallic=0.0, alpha=1.0):
     m = bpy.data.materials.new(name=name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = srgb_to_lin(rgb255)
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if alpha < 0.999:
+        bsdf.inputs["Alpha"].default_value = alpha
+        if hasattr(m, "surface_render_method"):
+            m.surface_render_method = "BLENDED"
+        if hasattr(m, "blend_method"):
+            m.blend_method = "BLEND"
     return m
 
 
 MATS = {
-    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (235, 227, 210), roughness=0.56),
-    "trani_joint":   make_mat("Pietra_Trani_Fuga",       (214, 205, 188), roughness=0.72),
-    "rustic_base":   make_mat("Zoccolo_Pietra_Bugnata",  (214, 206, 191), roughness=0.84),
-    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (226, 203, 179), roughness=0.68),
-    "stucco_trim":   make_mat("Intonaco_Lesene_Cornici", (236, 219, 198), roughness=0.60),
-    "cornice_red":   make_mat("Cornicione_Rosso_Granata",(126,  39,  34), roughness=0.50),
-    "frame_metal":   make_mat("Infissi_Metallo_Scuro",   ( 86,  80,  70), roughness=0.40, metallic=0.45),
-    "glass_dark":    make_mat("Vetro_Finestre",          ( 40,  62,  82), roughness=0.10, metallic=0.18),
-    "shadow_back":   make_mat("Interno_Ombra",           ( 26,  28,  32), roughness=0.90),
-    "wood_portal":   make_mat("Legno_Portone_Noce",      ( 64,  40,  27), roughness=0.46),
-    "sign_white":    make_mat("Targa_Istituzionale",     (244, 242, 236), roughness=0.40),
-    "roof_flat":     make_mat("Copertura_Lastrico",      (182, 179, 172), roughness=0.85),
-    "pv_panel":      make_mat("Pannelli_Fotovoltaici",   ( 24,  46,  84), roughness=0.20, metallic=0.35),
-    "pv_frame":      make_mat("Telaio_Alluminio",        (200, 204, 208), roughness=0.35, metallic=0.75),
-    "paving_light":  make_mat("Pavimentazione_Piazzale", (198, 194, 186), roughness=0.80),
-    "asphalt":       make_mat("Asfalto_Perimetro",       ( 76,  79,  84), roughness=0.88),
-    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 62, 124,  89), roughness=0.72),
-    "court_red":     make_mat("Campo_Sportivo_Rosso",    (156,  62,  52), roughness=0.74),
-    "court_line":    make_mat("Segnaletica_Bianca",      (245, 245, 242), roughness=0.60),
-    "hedge_green":   make_mat("Verde_Aiuole_Siepi",      ( 58,  98,  54), roughness=0.86),
-    "fence_black":   make_mat("Cancellata_Ferro_Nero",   ( 36,  39,  43), roughness=0.45, metallic=0.55),
-    "fence_teal":    make_mat("Recinzione_Verde_Sud",    ( 78, 136, 120), roughness=0.48, metallic=0.40),
-    "flag_green":    make_mat("Bandiera_IT_Verde",       (  0, 140,  69), roughness=0.55),
-    "flag_red":      make_mat("Bandiera_IT_Rosso",       (205,  33,  42), roughness=0.55),
-    "flag_eu":       make_mat("Bandiera_UE_Blu",         (  0,  51, 153), roughness=0.55),
+    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (236, 228, 212), roughness=0.54),
+    "trani_joint":   make_mat("Pietra_Trani_Fuga",       (210, 201, 184), roughness=0.74),
+    "rustic_base":   make_mat("Zoccolo_Pietra_Bugnata",  (212, 204, 189), roughness=0.85),
+    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (228, 204, 179), roughness=0.67),
+    "stucco_vitrani":make_mat("Travertino_Est_Vitrani",  (222, 214, 198), roughness=0.64),
+    "stucco_trim":   make_mat("Intonaco_Lesene_Cornici", (238, 222, 202), roughness=0.58),
+    "cornice_red":   make_mat("Cornicione_Rosso_Granata",(128,  38,  33), roughness=0.48),
+    "frame_gold":    make_mat("Infissi_Alluminio_Oro",   (186, 173, 136), roughness=0.36, metallic=0.52),
+    "frame_dark":    make_mat("Metallo_Scuro_Infissi",   ( 74,  68,  62), roughness=0.42, metallic=0.48),
+    "shutter_wood":  make_mat("Tapparelle_Avvolgibili",  (198, 171, 130), roughness=0.62),
+    "glass_clear":   make_mat("Vetro_Trasparente_Reale", (155, 192, 218), roughness=0.06, metallic=0.10, alpha=0.32),
+    "wood_portal":   make_mat("Legno_Portone_Noce",      ( 68,  43,  30), roughness=0.45),
+    "wood_warm":     make_mat("Legno_Arredi_Porte",      (168, 122,  76), roughness=0.52),
+    "sign_white":    make_mat("Bianco_Marmo_Intonaco",   (245, 243, 238), roughness=0.42),
+    "interior_wall": make_mat("Pareti_Interne_Chiare",   (240, 236, 226), roughness=0.72),
+    "floor_terrazzo":make_mat("Pavimento_Graniglia",     (214, 206, 192), roughness=0.38),
+    "floor_parquet": make_mat("Parquet_Palestra_Palco",  (188, 140,  86), roughness=0.40),
+    "board_slate":   make_mat("Lavagna_Ardesia_Verde",   ( 36,  68,  52), roughness=0.55),
+    "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 42,  98, 178), roughness=0.48),
+    "plaque_yellow": make_mat("Giallo_Corrimano_Targhe", (226, 186,  48), roughness=0.44),
+    "hoop_orange":   make_mat("Arancione_Anello_Basket", (228,  84,  26), roughness=0.38, metallic=0.35),
+    "roof_flat":     make_mat("Copertura_Lastrico_Guaina",(148, 146, 140), roughness=0.86),
+    "wainscot_pearl":make_mat("Boiserie_Corridoio_Perla",(204, 198, 186), roughness=0.58),
+    "skirting_dark": make_mat("Battiscopa_Marmo_Scuro",  ( 88,  80,  74), roughness=0.36),
+    "bike_lane_red": make_mat("Pista_Ciclabile_Rossa",   (162,  68,  58), roughness=0.78),
+    "ctx_ochre":     make_mat("Edificio_Contesto_Ocra",  (222, 192, 126), roughness=0.72),
+    "ctx_cream":     make_mat("Condominio_Contesto_Chiaro",(228, 224, 214), roughness=0.68),
+    "car_silver":    make_mat("Auto_Grigio_Metallizzato",(182, 186, 192), roughness=0.28, metallic=0.65),
+    "car_blue":      make_mat("Auto_Blu_Scuro",          ( 36,  58,  96), roughness=0.26, metallic=0.55),
+    "pv_panel":      make_mat("Pannelli_Fotovoltaici",   ( 24,  48,  88), roughness=0.18, metallic=0.38),
+    "pv_frame":      make_mat("Alluminio_Chiaro",        (206, 210, 214), roughness=0.32, metallic=0.78),
+    "paving_light":  make_mat("Pavimentazione_Piazzale", (198, 194, 186), roughness=0.78),
+    "asphalt":       make_mat("Asfalto_Strade",          ( 72,  75,  80), roughness=0.88),
+    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 60, 126,  90), roughness=0.70),
+    "court_red":     make_mat("Campo_Sportivo_Rosso",    (158,  62,  52), roughness=0.72),
+    "court_line":    make_mat("Segnaletica_Bianca",      (246, 246, 244), roughness=0.58),
+    "hedge_green":   make_mat("Siepi_Prato_Verde",       ( 58, 100,  52), roughness=0.86),
+    "pine_foliage":  make_mat("Chioma_Pini_Mediterranei",( 46,  84,  44), roughness=0.84),
+    "tree_bark":     make_mat("Corteccia_Tronchi",       ( 96,  70,  52), roughness=0.90),
+    "fence_black":   make_mat("Ferro_Antracite_Grate",   ( 38,  41,  45), roughness=0.42, metallic=0.58),
+    "fence_teal":    make_mat("Recinzione_Verde_Sud",    ( 82, 142, 122), roughness=0.46, metallic=0.38),
+    "flag_green":    make_mat("Bandiera_IT_Verde",       (  0, 142,  70), roughness=0.55),
+    "flag_red":      make_mat("Bandiera_IT_Rosso",       (206,  36,  44), roughness=0.55),
+    "flag_eu":       make_mat("Bandiera_UE_Blu",         (  0,  54, 158), roughness=0.55),
 }
 
-
-# ---------------------------------------------------------------------------
-# Fast BMesh accumulator per material -> clean grouped objects
-# ---------------------------------------------------------------------------
 BMS = {k: bmesh.new() for k in MATS}
 
 
-def add_box(mat_key, cx, cy, cz, sx, sy, sz, rot_z=0.0):
-    """Axis-aligned or Z-rotated box centered at (cx, cy, cz) with dimensions (sx, sy, sz)."""
+def add_box(mat_key, cx, cy, cz, sx, sy, sz, rot_z=0.0, rot_x=0.0, rot_y=0.0):
     if sx <= 1e-4 or sy <= 1e-4 or sz <= 1e-4:
         return
     bm = BMS[mat_key]
     ret = bmesh.ops.create_cube(bm, size=1.0)
-    verts = ret["verts"]
     mat = Matrix.Translation((cx, cy, cz))
     if abs(rot_z) > 1e-6:
         mat = mat @ Matrix.Rotation(rot_z, 4, "Z")
+    if abs(rot_y) > 1e-6:
+        mat = mat @ Matrix.Rotation(rot_y, 4, "Y")
+    if abs(rot_x) > 1e-6:
+        mat = mat @ Matrix.Rotation(rot_x, 4, "X")
     mat = mat @ Matrix.Diagonal((sx, sy, sz, 1.0))
-    bmesh.ops.transform(bm, matrix=mat, verts=verts)
+    bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
 
 
-def add_box_minmax(mat_key, x0, y0, z0, x1, y1, z1):
+def add_box_mm(mat_key, x0, y0, z0, x1, y1, z1):
     add_box(
         mat_key,
         0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1),
@@ -104,8 +129,22 @@ def add_box_minmax(mat_key, x0, y0, z0, x1, y1, z1):
     )
 
 
+def add_rod(mat_key, p0, p1, radius=0.04, segs=8):
+    v0, v1 = Vector(p0), Vector(p1)
+    dv = v1 - v0
+    L = dv.length
+    if L <= 1e-4:
+        return
+    bm = BMS[mat_key]
+    ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=radius, radius2=radius, depth=L)
+    quat = dv.normalized().to_track_quat("Z", "X")
+    mat = Matrix.Translation(0.5 * (v0 + v1)) @ quat.to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
+
+
 def add_prism_xy(mat_key, poly_xy, z0, z1):
-    """Extrude a 2D polygon [(x,y), ...] vertically from z0 to z1."""
+    if z1 <= z0 + 1e-4 or len(poly_xy) < 3:
+        return
     bm = BMS[mat_key]
     bot = [bm.verts.new((x, y, z0)) for x, y in poly_xy]
     top = [bm.verts.new((x, y, z1)) for x, y in poly_xy]
@@ -123,19 +162,12 @@ def add_prism_xy(mat_key, poly_xy, z0, z1):
             pass
 
 
-def add_cyl_z(mat_key, cx, cy, z0, z1, radius, segs=24, half_front=False, rot_z=0.0):
-    """Vertical cylinder or half-cylinder."""
+def add_cyl_z(mat_key, cx, cy, z0, z1, radius, segs=20, half_front=False):
     pts = []
     if half_front:
         for i in range(segs + 1):
-            a = math.pi + (math.pi * i / segs)  # 180..360 deg -> -Y front semicircle
-            px = math.cos(a) * radius
-            py = math.sin(a) * radius
-            if abs(rot_z) > 1e-6:
-                rx = px * math.cos(rot_z) - py * math.sin(rot_z)
-                ry = px * math.sin(rot_z) + py * math.cos(rot_z)
-                px, py = rx, ry
-            pts.append((cx + px, cy + py))
+            a = math.pi + (math.pi * i / segs)
+            pts.append((cx + math.cos(a) * radius, cy + math.sin(a) * radius))
     else:
         for i in range(segs):
             a = 2.0 * math.pi * i / segs
@@ -143,111 +175,154 @@ def add_cyl_z(mat_key, cx, cy, z0, z1, radius, segs=24, half_front=False, rot_z=
     add_prism_xy(mat_key, pts, z0, z1)
 
 
+def add_icosphere(mat_key, cx, cy, cz, rx, ry, rz, subdivisions=2):
+    bm = BMS[mat_key]
+    ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
+    mat = Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((rx, ry, rz, 1.0))
+    bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
+
+
 # ---------------------------------------------------------------------------
-# Parametric Recessed Window / Door Builder (REAL 35 cm wall depth!)
+# Realistic Window Assembly (Double-Profile Frames, Shutters, Grilles, Real Glass!)
 # ---------------------------------------------------------------------------
-def build_recessed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
-                          wall_depth=0.36, mullion_cols=3, has_transom=True,
-                          blind=False, frame_mat="frame_metal"):
-    """Build a true recessed window with stone sill, relief trim, metal mullions, glass & shadow back."""
+def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
+                          wall_depth=0.40, mullion_cols=3, shutter_drop=0.0,
+                          has_grille=False, blind=False, frame_mat="frame_gold"):
+    """True open window spanning the full wall thickness so interior rooms are visible through real glass!"""
     tx, ty = tangent_xy
-    nx, ny = normal_xy  # outward normal
+    nx, ny = normal_xy
     rot_z = math.atan2(ty, tx)
     h = z1 - z0
     zc = 0.5 * (z0 + z1)
 
-    def world(u, v):
-        # u along tangent from window center, v along outward normal from outer wall plane
+    def wpt(u, v):
         return (origin_xy[0] + u * tx + v * nx, origin_xy[1] + u * ty + v * ny)
 
-    # 1. Exterior stone sill (projecting +0.11m)
-    sx, sy = world(0.0, 0.045)
-    add_box("trani_stone", sx, sy, z0 - 0.045, w + 0.24, 0.15, 0.09, rot_z=rot_z)
+    # 1. Projecting Trani stone sill with drip molding & end corbels
+    sx, sy = wpt(0.0, +0.05)
+    add_box("trani_stone", sx, sy, z0 - 0.04, w + 0.24, 0.16, 0.08, rot_z=rot_z)
+    sx2, sy2 = wpt(0.0, +0.09)
+    add_box("trani_joint", sx2, sy2, z0 - 0.085, w + 0.18, 0.06, 0.02, rot_z=rot_z)
 
-    # 2. Exterior relief architrave/frame around window (+0.045m proud of stucco)
-    trim_w = 0.13
-    for side in (-1.0, 1.0):
-        ux, uy = world(side * (0.5 * w + 0.5 * trim_w), 0.022)
-        add_box("stucco_trim", ux, uy, zc, trim_w, 0.045, h + 0.14, rot_z=rot_z)
-    tx_top, ty_top = world(0.0, 0.022)
-    add_box("stucco_trim", tx_top, ty_top, z1 + 0.07, w + 2 * trim_w, 0.045, 0.14, rot_z=rot_z)
+    # 2. Exterior relief architrave/surround (+0.04m proud)
+    tw = 0.12
+    for side in (-1.0, +1.0):
+        ux, uy = wpt(side * (0.5 * w + 0.5 * tw), +0.02)
+        add_box("stucco_trim", ux, uy, zc, tw, 0.04, h + 0.12, rot_z=rot_z)
+    tx_t, ty_t = wpt(0.0, +0.02)
+    add_box("stucco_trim", tx_t, ty_t, z1 + 0.06, w + 2 * tw, 0.04, 0.12, rot_z=rot_z)
 
     if blind:
-        # Framed blind niche (e.g., SW end wall left bay observed in SV_0578)
-        bx, by = world(0.0, -0.08)
+        bx, by = wpt(0.0, -0.06)
         add_box("stucco_main", bx, by, zc, w, 0.08, h, rot_z=rot_z)
         return
 
-    # 3. Deep window jambs & soffit (lined in stucco)
-    for side in (-1.0, 1.0):
-        jx, jy = world(side * (0.5 * w + 0.04), -0.5 * wall_depth)
-        add_box("stucco_trim", jx, jy, zc, 0.04, wall_depth - 0.04, h - 0.02, rot_z=rot_z)
-    sx_top, sy_top = world(0.0, -0.5 * wall_depth)
-    add_box("stucco_trim", sx_top, sy_top, z1 - 0.02, w - 0.01, wall_depth - 0.04, 0.04, rot_z=rot_z)
+    # 3. Deep window reveal lining (jambs, inner sill, soffit) through entire 0.40m wall!
+    for side in (-1.0, +1.0):
+        jx, jy = wpt(side * (0.5 * w - 0.015), -0.5 * wall_depth)
+        add_box("stucco_trim", jx, jy, zc, 0.03, wall_depth - 0.02, h - 0.02, rot_z=rot_z)
+    ix, iy = wpt(0.0, -0.5 * wall_depth)
+    add_box("trani_stone", ix, iy, z0 + 0.015, w - 0.02, wall_depth - 0.02, 0.03, rot_z=rot_z)
+    add_box("stucco_trim", ix, iy, z1 - 0.015, w - 0.02, wall_depth - 0.02, 0.03, rot_z=rot_z)
 
-    # 4. Metal outer frame & mullions recessed at v = -0.26m
-    fv = -0.26
+    # 4. Double-profile casement frame at v = -0.22m:
+    #    Outer fixed frame + transom at 70% height + individual sash frames & handles!
+    fv = -0.22
     ft = 0.055
-    for side in (-1.0, 1.0):
-        fx, fy = world(side * (0.5 * w - 0.5 * ft), fv)
-        add_box(frame_mat, fx, fy, zc, ft, 0.06, h, rot_z=rot_z)
+    for side in (-1.0, +1.0):
+        fx, fy = wpt(side * (0.5 * w - 0.5 * ft), fv)
+        add_box(frame_mat, fx, fy, zc, ft, 0.065, h, rot_z=rot_z)
     for zv in (z0 + 0.5 * ft, z1 - 0.5 * ft):
-        fx, fy = world(0.0, fv)
-        add_box(frame_mat, fx, fy, zv, w, 0.06, ft, rot_z=rot_z)
+        fx, fy = wpt(0.0, fv)
+        add_box(frame_mat, fx, fy, zv, w, 0.065, ft, rot_z=rot_z)
 
-    if has_transom:
-        zt = z0 + 0.72 * h
-        fx, fy = world(0.0, fv)
-        add_box(frame_mat, fx, fy, zt, w - ft, 0.055, 0.05, rot_z=rot_z)
+    z_transom = z0 + 0.70 * h
+    fx, fy = wpt(0.0, fv)
+    add_box(frame_mat, fx, fy, z_transom, w - ft, 0.065, 0.055, rot_z=rot_z)
 
-    if mullion_cols >= 2:
-        for k in range(1, mullion_cols):
-            u = -0.5 * w + (w * k / mullion_cols)
-            mx, my = world(u, fv)
-            add_box(frame_mat, mx, my, zc, 0.042, 0.05, h - ft, rot_z=rot_z)
+    # Individual vertical mullions + inner casement sash stiles & brass handles
+    inner_w = w - 2 * ft
+    sash_w = inner_w / mullion_cols
+    lower_h = (z_transom - 0.028) - (z0 + ft)
+    lower_zc = 0.5 * ((z0 + ft) + (z_transom - 0.028))
+    upper_h = (z1 - ft) - (z_transom + 0.028)
+    upper_zc = 0.5 * ((z_transom + 0.028) + (z1 - ft))
 
-    # 5. Glass pane at v = -0.30m + dark interior shadow backing at v = -0.35m
-    gx, gy = world(0.0, -0.30)
-    add_box("glass_dark", gx, gy, zc, w - 0.04, 0.02, h - 0.04, rot_z=rot_z)
-    bx, by = world(0.0, -0.35)
-    add_box("shadow_back", bx, by, zc, w - 0.02, 0.03, h - 0.02, rot_z=rot_z)
+    for c in range(mullion_cols):
+        uc = -0.5 * inner_w + (c + 0.5) * sash_w
+        # Sash inner border (lower leaf)
+        for su in (-0.5 * sash_w + 0.022, +0.5 * sash_w - 0.022):
+            sx_l, sy_l = wpt(uc + su, fv - 0.015)
+            add_box(frame_mat, sx_l, sy_l, lower_zc, 0.036, 0.045, lower_h, rot_z=rot_z)
+            add_box(frame_mat, sx_l, sy_l, upper_zc, 0.032, 0.040, upper_h, rot_z=rot_z)
+        for sz_l in (z0 + ft + 0.02, z_transom - 0.045):
+            sx_b, sy_b = wpt(uc, fv - 0.015)
+            add_box(frame_mat, sx_b, sy_b, sz_l, sash_w - 0.02, 0.045, 0.036, rot_z=rot_z)
+        # Cremonese handle on lower sash
+        hx, hy = wpt(uc + 0.5 * sash_w - 0.045, fv - 0.045)
+        add_box("frame_dark", hx, hy, z0 + 0.42 * h, 0.018, 0.03, 0.14, rot_z=rot_z)
+
+    for k in range(1, mullion_cols):
+        um = -0.5 * inner_w + k * sash_w
+        mx, my = wpt(um, fv)
+        add_box(frame_mat, mx, my, zc, 0.048, 0.065, h - ft, rot_z=rot_z)
+
+    # 5. Realistic slatted roller shutter (tapparella) partially dropped inside upper reveal!
+    if shutter_drop > 0.03:
+        sh_h = h * shutter_drop
+        n_slats = max(3, int(sh_h / 0.065))
+        slat_h = sh_h / n_slats
+        for si in range(n_slats):
+            sz_i = z1 - 0.04 - (si + 0.5) * slat_h
+            shx, shy = wpt(0.0, fv + 0.055)
+            add_box("shutter_wood", shx, shy, sz_i, w - 0.08, 0.018, slat_h * 0.86, rot_z=rot_z)
+
+    # 6. Ground-floor security iron grille (observed on Via Ruggiero Vitrani & Via Liberta!)
+    if has_grille:
+        gv = -0.06
+        n_bars = max(5, int(w / 0.14))
+        for bi in range(n_bars):
+            bu = -0.5 * w + 0.07 + bi * ((w - 0.14) / max(1, n_bars - 1))
+            bx, by = wpt(bu, gv)
+            add_box("fence_black", bx, by, zc, 0.016, 0.016, h - 0.04, rot_z=rot_z)
+        for rz in (z0 + 0.22 * h, z0 + 0.52 * h, z0 + 0.82 * h):
+            rx, ry = wpt(0.0, gv)
+            add_box("fence_black", rx, ry, rz, w - 0.04, 0.02, 0.02, rot_z=rot_z)
+
+    # 7. Real transparent glass pane (NO opaque black backing -> interior rooms shine through!)
+    gx, gy = wpt(0.0, fv - 0.02)
+    add_box("glass_clear", gx, gy, zc, w - 0.08, 0.014, h - 0.08, rot_z=rot_z)
 
 
 # ---------------------------------------------------------------------------
-# Parametric Multi-Bay Classical-Rationalist Facade Strip (TRUE perforated wall!)
+# Parametric Multi-Bay Facade Strip with Floodlights, Downspouts & Paired Pilasters
 # ---------------------------------------------------------------------------
-def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.42,
-                       win_w=2.05, has_pilasters=True, has_red_cornice=True,
-                       door_bay=None, blind_bays=(), basement_vents=True,
-                       z_top_override=None):
-    """Construct a complete architectural facade from p0=(x0,y0) to p1=(x1,y1)
-    with outward normal to the RIGHT of vector (p0 -> p1) if counter-clockwise,
-    Wait: let's pass explicit outward unit normal via right-hand rule:
-    Going from p0 to p1 with building interior on the LEFT -> outward normal is (dy/L, -dx/L)."""
+def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.40,
+                       win_w=2.08, has_pilasters=True, double_pilasters=False,
+                       has_red_cornice=True, wall_mat="stucco_main",
+                       door_bay=None, blind_bays=(), basement_vents=False,
+                       ground_grilles=False, shutter_seed=0, floodlights=False,
+                       z_top_override=None, frame_mat="frame_gold"):
     dx, dy = p1[0] - p0[0], p1[1] - p0[1]
     L = math.hypot(dx, dy)
     tx, ty = dx / L, dy / L
-    nx, ny = dy / L, -dx / L  # outward unit normal!
+    nx, ny = dy / L, -dx / L
     rot_z = math.atan2(ty, tx)
 
-    # Heights verified from Apple Look Around camera height & step proportions:
-    # Base plinth: 0.00..1.25m, torus cap: 1.25..1.38m
-    # Floor 1 windows: 2.25..4.85m (h=2.60m)
-    # Stringcourse: 5.45..5.62m
-    # Floor 2 windows: 6.25..8.85m (h=2.60m)
-    # If 3 floors (South block / Central shoulders): Floor 3 windows: 9.85..12.15m
     if floors == 2:
-        win_bands = [(2.25, 4.85), (6.25, 8.85)]
-        z_frieze = 9.75
-        z_cornice_bot = 10.05
-        z_cornice_top = 10.62
-        z_parapet_top = z_top_override or 11.48
+        # Aligned with walkable floors: Floor 0 at Z=1.16m (sill 2.16m..4.76m), Floor 1 at Z=5.56m (sill 6.46m..9.02m)
+        win_bands = [(2.16, 4.76), (6.46, 9.02)]
+        z_frieze = 9.80
+        z_cornice_bot = 10.08
+        z_cornice_top = 10.64
+        z_parapet_top = z_top_override or 11.50
     else:
-        win_bands = [(2.15, 4.55), (5.85, 8.25), (9.55, 11.85)]
-        z_frieze = 12.65
-        z_cornice_bot = 12.90
+        # 3-story South block: floors at Z=1.16m, Z=5.10m, Z=8.95m
+        win_bands = [(2.05, 4.35), (5.95, 8.20), (9.75, 11.95)]
+        z_frieze = 12.68
+        z_cornice_bot = 12.92
         z_cornice_top = 13.38
-        z_parapet_top = z_top_override or 14.10
+        z_parapet_top = z_top_override or 14.08
 
     def place_seg(u0, u1, v_front, v_back, za, zb, mat_key):
         if u1 <= u0 + 1e-4 or zb <= za + 1e-4:
@@ -261,495 +336,1130 @@ def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.42,
     bay_pitch = L / n_bays
     win_w_eff = min(win_w, bay_pitch * 0.56)
 
-    # 1. Rustic stone base plinth (Z: 0..1.25m) with optional basement vents
+    # 1. Rustic ashlar base plinth (Z: 0..1.05m + stone torus cap 1.05..1.18m)
     for b in range(n_bays):
-        ub0 = b * bay_pitch
-        ub1 = (b + 1) * bay_pitch
+        ub0, ub1 = b * bay_pitch, (b + 1) * bay_pitch
         uc = 0.5 * (ub0 + ub1)
         if b == door_bay:
-            # Split plinth around entrance steps
-            dw = min(2.30, bay_pitch * 0.64)
-            place_seg(ub0, uc - 0.5 * dw, +0.07, -wall_thick, 0.0, 1.38, "rustic_base")
-            place_seg(uc + 0.5 * dw, ub1, +0.07, -wall_thick, 0.0, 1.38, "rustic_base")
-            # Entrance steps
-            for si in range(4):
-                place_seg(uc - 0.5 * dw, uc + 0.5 * dw, +0.95 - si * 0.24, -0.10, si * 0.24, (si + 1) * 0.24, "trani_stone")
+            dw = min(2.25, bay_pitch * 0.62)
+            place_seg(ub0, uc - 0.5 * dw, +0.06, -wall_thick, 0.0, 1.18, "rustic_base")
+            place_seg(uc + 0.5 * dw, ub1, +0.06, -wall_thick, 0.0, 1.18, "rustic_base")
+            for si in range(5):
+                place_seg(uc - 0.5 * dw, uc + 0.5 * dw, +1.05 - si * 0.22, -wall_thick, si * 0.232, (si + 1) * 0.232, "trani_stone")
         elif basement_vents and bay_pitch >= 3.4:
-            vw = 1.05
-            place_seg(ub0, uc - 0.5 * vw, +0.07, -wall_thick, 0.0, 1.25, "rustic_base")
-            place_seg(uc + 0.5 * vw, ub1, +0.07, -wall_thick, 0.0, 1.25, "rustic_base")
-            place_seg(uc - 0.5 * vw, uc + 0.5 * vw, +0.07, -wall_thick, 0.0, 0.38, "rustic_base")
-            place_seg(uc - 0.5 * vw, uc + 0.5 * vw, +0.07, -wall_thick, 0.96, 1.25, "rustic_base")
-            # Basement vent recessed grille
-            gx = p0[0] + uc * tx - 0.16 * nx
-            gy = p0[1] + uc * ty - 0.16 * ny
-            add_box("glass_dark", gx, gy, 0.67, vw, 0.04, 0.58, rot_z=rot_z)
-            add_box("fence_black", p0[0] + uc * tx - 0.04 * nx, p0[1] + uc * ty - 0.04 * ny, 0.67, vw, 0.03, 0.05, rot_z=rot_z)
+            vw = 0.98
+            place_seg(ub0, uc - 0.5 * vw, +0.06, -wall_thick, 0.0, 1.05, "rustic_base")
+            place_seg(uc + 0.5 * vw, ub1, +0.06, -wall_thick, 0.0, 1.05, "rustic_base")
+            place_seg(uc - 0.5 * vw, uc + 0.5 * vw, +0.06, -wall_thick, 0.0, 0.32, "rustic_base")
+            place_seg(uc - 0.5 * vw, uc + 0.5 * vw, +0.06, -wall_thick, 0.84, 1.05, "rustic_base")
+            gx, gy = p0[0] + uc * tx - 0.14 * nx, p0[1] + uc * ty - 0.14 * ny
+            add_box("fence_black", gx, gy, 0.58, vw, 0.04, 0.50, rot_z=rot_z)
+            place_seg(ub0, ub1, +0.08, -wall_thick, 1.05, 1.18, "trani_stone")
         else:
-            place_seg(ub0, ub1, +0.07, -wall_thick, 0.0, 1.25, "rustic_base")
-        if b != door_bay:
-            place_seg(ub0, ub1, +0.09, -wall_thick, 1.25, 1.38, "trani_stone")
+            place_seg(ub0, ub1, +0.06, -wall_thick, 0.0, 1.05, "rustic_base")
+            place_seg(ub0, ub1, +0.08, -wall_thick, 1.05, 1.18, "trani_stone")
 
-    # 2. Spandrel bands & piers around real window openings
-    cur_z = 1.38
+    # 2. Perforated masonry wall around open windows & walkable doors
+    cur_z = 1.18
     for fl_idx, (wz0, wz1) in enumerate(win_bands):
-        # Horizontal spandrel below this window row (except door bay on floor 0)
         for b in range(n_bays):
             ub0, ub1 = b * bay_pitch, (b + 1) * bay_pitch
             uc = 0.5 * (ub0 + ub1)
             if fl_idx == 0 and b == door_bay:
-                dw = min(2.15, bay_pitch * 0.60)
-                place_seg(ub0, uc - 0.5 * dw, 0.0, -wall_thick, 1.38, wz1, "stucco_main")
-                place_seg(uc + 0.5 * dw, ub1, 0.0, -wall_thick, 1.38, wz1, "stucco_main")
-                # Secondary doorway frame + dark wood/glass door + transom
+                dw = min(2.10, bay_pitch * 0.58)
+                place_seg(ub0, uc - 0.5 * dw, 0.0, -wall_thick, 1.18, wz1, wall_mat)
+                place_seg(uc + 0.5 * dw, ub1, 0.0, -wall_thick, 1.18, wz1, wall_mat)
+                place_seg(uc - 0.5 * dw, uc + 0.5 * dw, 0.0, -wall_thick, 3.85, wz1, wall_mat)
+                # Stone surround + glazed double door (left leaf closed, right leaf open inward!)
                 ox, oy = p0[0] + uc * tx, p0[1] + uc * ty
-                add_box("trani_stone", ox + 0.03 * nx, oy + 0.03 * ny, 0.5 * (0.96 + wz1), dw + 0.28, 0.08, wz1 - 0.96 + 0.18, rot_z=rot_z)
-                add_box("wood_portal", ox - 0.24 * nx, oy - 0.24 * ny, 2.35, dw - 0.06, 0.08, 2.75, rot_z=rot_z)
-                add_box("glass_dark", ox - 0.24 * nx, oy - 0.24 * ny, 4.25, dw - 0.12, 0.05, 0.95, rot_z=rot_z)
+                for sgn in (-1.0, +1.0):
+                    add_box("trani_stone", ox + sgn * (0.5 * dw + 0.08) * tx + 0.03 * nx,
+                            oy + sgn * (0.5 * dw + 0.08) * ty + 0.03 * ny, 2.52, 0.16, 0.08, 2.75, rot_z=rot_z)
+                add_box("trani_stone", ox + 0.03 * nx, oy + 0.03 * ny, 3.92, dw + 0.32, 0.08, 0.18, rot_z=rot_z)
+                # Left leaf closed + transom glass
+                add_box("frame_gold", ox - 0.25 * dw * tx - 0.20 * nx, oy - 0.25 * dw * ty - 0.20 * ny, 2.45, 0.48 * dw, 0.06, 2.55, rot_z=rot_z)
+                # Right leaf swung open inward so doorway is walkable!
+                add_box("frame_gold", ox + 0.46 * dw * tx - (0.20 + 0.24 * dw) * nx,
+                        oy + 0.46 * dw * ty - (0.20 + 0.24 * dw) * ny, 2.45, 0.48 * dw, 0.06, 2.55, rot_z=rot_z + 1.35)
                 continue
 
-            # Spandrel below window
-            place_seg(ub0, ub1, 0.0, -wall_thick, cur_z, wz0, "stucco_main")
-            # Left and right solid masonry piers flanking window opening
-            place_seg(ub0, uc - 0.5 * win_w_eff, 0.0, -wall_thick, wz0, wz1, "stucco_main")
-            place_seg(uc + 0.5 * win_w_eff, ub1, 0.0, -wall_thick, wz0, wz1, "stucco_main")
+            place_seg(ub0, ub1, 0.0, -wall_thick, cur_z, wz0, wall_mat)
+            place_seg(ub0, uc - 0.5 * win_w_eff, 0.0, -wall_thick, wz0, wz1, wall_mat)
+            place_seg(uc + 0.5 * win_w_eff, ub1, 0.0, -wall_thick, wz0, wz1, wall_mat)
 
-            # Recessed window assembly
-            w_orig = (p0[0] + uc * tx, p0[1] + uc * ty)
-            is_blind = (b in blind_bays)
-            build_recessed_window(
-                w_orig, (tx, ty), (nx, ny),
-                w=win_w_eff, z0=wz0, z1=wz1,
-                wall_depth=0.36, mullion_cols=3 if win_w_eff >= 1.65 else 2,
-                has_transom=True, blind=is_blind,
+            # Interior plaster finish on inside face of exterior wall (-wall_thick)
+            place_seg(ub0, ub1, -wall_thick + 0.02, -wall_thick - 0.01, cur_z + 0.05, wz0, "interior_wall")
+            place_seg(ub0, uc - 0.5 * win_w_eff, -wall_thick + 0.02, -wall_thick - 0.01, wz0, wz1, "interior_wall")
+            place_seg(uc + 0.5 * win_w_eff, ub1, -wall_thick + 0.02, -wall_thick - 0.01, wz0, wz1, "interior_wall")
+
+            # Deterministic subtle shutter variation on upper floors / side streets
+            hval = (shutter_seed * 17 + fl_idx * 31 + b * 13) % 11
+            s_drop = 0.0 if (shutter_seed == 0 or fl_idx == 0) else ([0.0, 0.0, 0.18, 0.0, 0.32, 0.0, 0.48, 0.0, 0.22, 0.0, 0.0][hval])
+
+            build_detailed_window(
+                (p0[0] + uc * tx, p0[1] + uc * ty), (tx, ty), (nx, ny),
+                w=win_w_eff, z0=wz0, z1=wz1, wall_depth=wall_thick,
+                mullion_cols=3 if win_w_eff >= 1.65 else 2,
+                shutter_drop=s_drop,
+                has_grille=(ground_grilles and fl_idx == 0),
+                blind=(b in blind_bays),
+                frame_mat=frame_mat,
             )
 
-        # Horizontal stringcourse molding between floors
         if fl_idx == 0:
-            z_mid = 0.5 * (wz1 + win_bands[1][0])
-            place_seg(0.02, L - 0.02, +0.055, +0.004, z_mid - 0.08, z_mid + 0.08, "stucco_trim")
+            z_mid = 5.56
+            place_seg(0.02, L - 0.02, +0.055, +0.004, z_mid - 0.09, z_mid + 0.09, "stucco_trim")
         cur_z = wz1
 
-    # Top frieze band above highest windows
-    place_seg(0.0, L, 0.0, -wall_thick, cur_z, z_frieze, "stucco_main")
+    place_seg(0.0, L, 0.0, -wall_thick, cur_z, z_frieze, wall_mat)
 
-    # 3. Giant Order Pilasters (Lesene) between bays + corner piers
+    # 3. Giant Pilasters (single or paired double-lesene as seen on Via Vitrani!)
     if has_pilasters:
-        corner_w = min(0.88, bay_pitch * 0.22)
-        place_seg(0.02, corner_w, +0.085, +0.005, 1.39, z_frieze - 0.01, "stucco_trim")
-        place_seg(L - corner_w, L - 0.02, +0.085, +0.005, 1.39, z_frieze - 0.01, "stucco_trim")
-        pil_w = min(0.54, bay_pitch * 0.15)
+        cw = min(0.86, bay_pitch * 0.22)
+        place_seg(0.02, cw, +0.08, +0.004, 1.19, z_frieze - 0.01, "stucco_trim")
+        place_seg(L - cw, L - 0.02, +0.08, +0.004, 1.19, z_frieze - 0.01, "stucco_trim")
+        pw = min(0.50, bay_pitch * 0.14)
         for b in range(1, n_bays):
             up = b * bay_pitch
-            place_seg(up - 0.5 * pil_w, up + 0.5 * pil_w, +0.075, +0.005, 1.39, z_frieze - 0.01, "stucco_trim")
+            if double_pilasters:
+                place_seg(up - 0.42, up - 0.10, +0.075, +0.004, 1.19, z_frieze - 0.01, "stucco_trim")
+                place_seg(up + 0.10, up + 0.42, +0.075, +0.004, 1.19, z_frieze - 0.01, "stucco_trim")
+            else:
+                place_seg(up - 0.5 * pw, up + 0.5 * pw, +0.075, +0.004, 1.19, z_frieze - 0.01, "stucco_trim")
 
-    # Architrave necking
-    place_seg(0.0, L, +0.11, -wall_thick, z_frieze, z_cornice_bot, "stucco_trim")
+    place_seg(0.0, L, +0.10, -wall_thick, z_frieze, z_cornice_bot, "stucco_trim")
 
-    # 4. Characteristic Red-Garnet Projecting Cornice + Attic Parapet + Stone Coping
+    # 4. Cornice + Parapet + Stone Coping
     if has_red_cornice:
         place_seg(0.0, L, +0.34, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "cornice_red")
-        place_seg(0.0, L, +0.39, +0.30, z_cornice_top - 0.14, z_cornice_top + 0.03, "cornice_red")
+        place_seg(0.0, L, +0.39, +0.29, z_cornice_top - 0.14, z_cornice_top + 0.03, "cornice_red")
     else:
-        place_seg(-0.24, L + 0.24, +0.26, -wall_thick, z_cornice_bot, z_cornice_top, "stucco_trim")
+        place_seg(0.0, L, +0.25, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "stucco_trim")
 
-    place_seg(0.0, L, +0.04, -0.35, z_cornice_top, z_parapet_top - 0.12, "stucco_main")
-    place_seg(-0.06, L + 0.06, +0.10, -0.40, z_parapet_top - 0.12, z_parapet_top, "trani_stone")
+    place_seg(0.0, L, +0.03, -0.34, z_cornice_top, z_parapet_top - 0.12, wall_mat)
+    place_seg(0.0, L, +0.09, -0.38, z_parapet_top - 0.12, z_parapet_top, "trani_stone")
+
+    # 5. Architectural Floodlights on brackets along cornice + Downspouts (observed in crop_A & crop_B!)
+    if floodlights and n_bays >= 3:
+        for b in range(1, n_bays, 2):
+            uf = (b + 0.5) * bay_pitch
+            fx, fy = p0[0] + uf * tx, p0[1] + uf * ty
+            add_rod("fence_black", (fx + 0.05 * nx, fy + 0.05 * ny, z_parapet_top + 0.02),
+                    (fx + 0.72 * nx, fy + 0.72 * ny, z_parapet_top + 0.36), radius=0.022)
+            add_box("fence_black", fx + 0.76 * nx, fy + 0.76 * ny, z_parapet_top + 0.34, 0.30, 0.20, 0.10, rot_z=rot_z)
+
+    # Rainwater downspout near strip start if long wall
+    if L >= 18.0:
+        for ud in (0.65, L - 0.65):
+            dxp, dyp = p0[0] + ud * tx + 0.06 * nx, p0[1] + ud * ty + 0.06 * ny
+            add_cyl_z("frame_dark", dxp, dyp, 0.15, z_cornice_bot, 0.048, segs=10)
+            for zcol in (1.5, 4.0, 6.5, 9.0):
+                add_box("fence_black", dxp, dyp, zcol, 0.13, 0.12, 0.04, rot_z=rot_z)
 
 
 # ---------------------------------------------------------------------------
-# 1. MAIN C-SHAPED HISTORICAL BUILDING (OSM way 45379408 — 78.8 m x 64.2 m)
+# 1. EXTERIOR ENVELOPE — ALL 4 STREET FACADES + COURTYARD FACADES
 # ---------------------------------------------------------------------------
-# Coordinates (meters):
-#   North Main Facade (Via Ferdinando I d'Aragona):
-#     West Wing: X in [-39.4, -13.5], Y_front = -30.0, Y_courtyard = -17.4 (depth 12.6m)
-#     East Wing: X in [+13.5, +39.4], Y_front = -30.0, Y_courtyard = -17.4 (depth 12.6m)
-#     Central Monumental Corps: X in [-13.5, +13.5]
-#       Shoulders: X in [-13.5, -6.2] & [+6.2, +13.5], Y_front = -31.3
-#       Monumental Stone Pronaos: X in [-6.2, +6.2], Y_front = -33.2 (pillars project to -34.7)
-#   West Wing (Via Alfredo Casardi):
-#     X in [-39.4, -28.4] (width 11.0m), Y in [-30.0, +34.2] (total length 64.2m)
-#   East Wing (Via Ruggiero Vitrani):
-#     X in [+28.4, +39.4] (width 11.0m), Y in [-30.0, +34.2] (total length 64.2m)
+# North Facade Wings (Via Ferdinando I d'Aragona — NO basement vents on front, champagne-gold frames, floodlights!)
+build_facade_strip((-39.4, -30.0), (-13.5, -30.0), n_bays=5, floors=2, floodlights=True)
+build_facade_strip((+13.5, -30.0), (+39.4, -30.0), n_bays=5, floors=2, floodlights=True)
 
-# --- North Facade Wings (5 bays West + 5 bays East, going left->right so interior is on +Y!) ---
-# Wait: for North facade at Y = -30.0, interior is at Y > -30.0 (+Y), outward normal is -Y (0, -1).
-# In build_facade_strip, outward normal is (dy/L, -dx/L).
-# For n = (0, -1), we need dy = 0, -dx/L = -1 => dx > 0! So go from West (-X) to East (+X)!
-build_facade_strip((-39.4, -30.0), (-13.5, -30.0), n_bays=5, floors=2)
-build_facade_strip((+13.5, -30.0), (+39.4, -30.0), n_bays=5, floors=2)
+# Return cheeks of Central Shoulders (Y=-30.85 to Y=-30.0)
+build_facade_strip((-13.5, -30.85), (-13.5, -30.0), n_bays=1, floors=2, win_w=0.45, blind_bays=(0,))
+build_facade_strip((+13.5, -30.0), (+13.5, -30.85), n_bays=1, floors=2, win_w=0.45, blind_bays=(0,))
 
-# Return cheeks where Central Shoulders step forward from Y=-30.0 to Y=-31.3
-build_facade_strip((-13.5, -31.3), (-13.5, -30.0), n_bays=1, floors=2, win_w=0.6, blind_bays=(0,), basement_vents=False)
-build_facade_strip((+13.5, -30.0), (+13.5, -31.3), n_bays=1, floors=2, win_w=0.6, blind_bays=(0,), basement_vents=False)
+# East Facade (Via Ruggiero Vitrani — Travertine tone, double pilasters, ground security grilles, shutters, entrance!)
+build_facade_strip((+39.4, -30.0), (+39.4, -17.4), n_bays=3, floors=2, wall_mat="stucco_vitrani",
+                   double_pilasters=True, ground_grilles=True, basement_vents=True, shutter_seed=3)
+build_facade_strip((+39.4, -17.4), (+39.4, +34.2), n_bays=12, floors=2, wall_mat="stucco_vitrani",
+                   double_pilasters=True, door_bay=9, ground_grilles=True, basement_vents=True, shutter_seed=5)
 
-# --- East Facade along Via Ruggiero Vitrani (X = +39.4, outward +X -> go from North Y=-30.0 to South Y=+34.2: dx=0, dy>0 -> n=(+1,0)!) ---
-# Slight NE pavilion step observed in OSM & ALA_05: North head Y in [-30.0, -17.4] (3 bays) + main long wing Y in [-17.4, +34.2] (12 bays, secondary door at bay 9)
-build_facade_strip((+39.4, -30.0), (+39.4, -17.4), n_bays=3, floors=2)
-build_facade_strip((+39.4, -17.4), (+39.4, +34.2), n_bays=12, floors=2, door_bay=9)
+# South End-Walls of East & West Wings (Via Liberta — left bay of West end-wall is blind per SV_0578 + CCTV camera!)
+build_facade_strip((+39.4, +34.2), (+28.4, +34.2), n_bays=2, floors=2, ground_grilles=True)
+build_facade_strip((-28.4, +34.2), (-39.4, +34.2), n_bays=2, floors=2, blind_bays=(1,), ground_grilles=True)
+# CCTV Cameras on SW & SE corners (observed in SV_0576 & SV_0578!)
+for cx_cam, cy_cam in [(-28.55, +34.35), (+28.55, +34.35), (-39.55, +13.2)]:
+    add_rod("sign_white", (cx_cam, cy_cam, 4.35), (cx_cam, cy_cam + 0.32, 4.28), radius=0.025)
+    add_box("sign_white", cx_cam, cy_cam + 0.36, 4.28, 0.14, 0.24, 0.12)
 
-# --- South End-Wall of East Wing (Y = +34.2, X from +39.4 to +28.4 -> dx<0, dy=0 -> n=(0,+1) South!) ---
-build_facade_strip((+39.4, +34.2), (+28.4, +34.2), n_bays=2, floors=2)
+# Courtyard-facing Facades of East, North & West Wings (doors at courtyard stairs near Exedra!)
+build_facade_strip((+28.4, +34.2), (+28.4, -17.4), n_bays=12, floors=2, door_bay=3, shutter_seed=2)
+build_facade_strip((+28.4, -17.4), (+6.4, -17.4),  n_bays=5,  floors=2, door_bay=4)
+build_facade_strip((-6.4, -17.4),  (-28.4, -17.4), n_bays=5,  floors=2, door_bay=0)
+build_facade_strip((-28.4, -17.4), (-28.4, +34.2), n_bays=12, floors=2, door_bay=8, shutter_seed=7)
 
-# --- Courtyard-facing Facade of East Wing (X = +28.4, outward toward courtyard is -X -> go from South Y=+34.2 to North Y=-17.4!) ---
-build_facade_strip((+28.4, +34.2), (+28.4, -17.4), n_bays=12, floors=2, door_bay=3)
+# West Facade (Via Alfredo Casardi — ramp entrance, floodlights along cornice, varied shutters!)
+build_facade_strip((-39.4, +34.2), (-39.4, -17.4), n_bays=12, floors=2, door_bay=4, shutter_seed=11, floodlights=True)
+build_facade_strip((-39.4, -17.4), (-39.4, -30.0), n_bays=3,  floors=2, shutter_seed=4, floodlights=True)
 
-# --- Courtyard-facing Facades of North Wing flanking the Semicircular Exedra ---
-# Outward normal toward courtyard is +Y (0, +1) -> go from East (+X) to West (-X)!
-build_facade_strip((+28.4, -17.4), (+6.4, -17.4), n_bays=5, floors=2)
-build_facade_strip((-6.4, -17.4), (-28.4, -17.4), n_bays=5, floors=2)
-
-# --- Courtyard-facing Facade of West Wing (X = -28.4, outward toward courtyard is +X -> go from North Y=-17.4 to South Y=+34.2!) ---
-build_facade_strip((-28.4, -17.4), (-28.4, +34.2), n_bays=12, floors=2, door_bay=8)
-
-# --- South End-Wall of West Wing (Y = +34.2, X from -28.4 to -39.4 -> outward +Y South; left bay from street = West bay = bay 1 is blind as seen in SV_0578!) ---
-build_facade_strip((-28.4, +34.2), (-39.4, +34.2), n_bays=2, floors=2, blind_bays=(1,))
-
-# --- West Facade along Via Alfredo Casardi (X = -39.4, outward -X -> go from South Y=+34.2 to North Y=-30.0!) ---
-build_facade_strip((-39.4, +34.2), (-39.4, -17.4), n_bays=12, floors=2, door_bay=4)
-build_facade_strip((-39.4, -17.4), (-39.4, -30.0), n_bays=3, floors=2)
-
-# Accessible ramp & handrail at Via Alfredo Casardi entrance (bay 4 along Y=+34.2..-17.4 -> Y ~ +14.8m)
-add_box("trani_stone", -40.25, +14.85, 0.48, 1.55, 5.20, 0.96)
-add_prism_xy("trani_stone", [(-41.0, +17.45), (-39.5, +17.45), (-39.5, +21.6), (-41.0, +21.6)], 0.0, 0.48)
+# Accessible ramp, handrail & fenced technical utility enclosure at Via Alfredo Casardi entrance (crop_D!)
+add_box("trani_stone", -40.25, +14.85, 0.58, 1.55, 4.80, 1.16)
+add_prism_xy("trani_stone", [(-41.0, +17.25), (-39.5, +17.25), (-39.5, +22.0), (-41.0, +22.0)], 0.0, 0.58)
 for rx in (-40.95, -39.55):
-    add_box("fence_teal", rx, +16.2, 1.42, 0.05, 7.6, 0.05)
-    for ry in (+12.6, +14.5, +16.4, +18.3, +20.0):
-        add_box("fence_teal", rx, ry, 0.95, 0.05, 0.05, 0.95)
+    add_box("fence_teal", rx, +16.4, 1.55, 0.05, 8.2, 0.05)
+    for ry in (+12.6, +14.6, +16.6, +18.6, +20.6):
+        add_box("fence_teal", rx, ry, 1.05, 0.05, 0.05, 1.05)
+# Green-fenced fire-pump / utility cabinet beside Via Casardi entrance (verified in crop_D bottom-left!)
+add_box_mm("trani_stone", -44.6, +10.2, 0.0, -41.4, +13.4, 0.18)
+add_box("sign_white", -43.0, +11.8, 0.98, 1.45, 1.25, 1.60)
+for fx0, fy0, fx1, fy1 in [(-44.5, +10.3, -41.5, +10.3), (-44.5, +13.3, -41.5, +13.3), (-44.5, +10.3, -44.5, +13.3), (-41.5, +10.3, -41.5, +13.3)]:
+    add_box_mm("fence_teal", fx0 - 0.03, fy0 - 0.03, 1.95, fx1 + 0.03, fy1 + 0.03, 2.01)
+    for t_p in range(7):
+        px_u = fx0 + (fx1 - fx0) * (t_p / 6.0)
+        py_u = fy0 + (fy1 - fy0) * (t_p / 6.0)
+        add_box("fence_teal", px_u, py_u, 1.08, 0.035, 0.035, 1.80)
 
 
 # ---------------------------------------------------------------------------
-# 2. MONUMENTAL CENTRAL CORPS & TRANI STONE PRONAOS (Via d'Aragona 100)
+# 2. TRUE CROSS-SHAPED CENTRAL MONUMENTAL BLOCK, PRONAOS & EXEDRA (crop_A + SAT_03!)
 # ---------------------------------------------------------------------------
-# Central shoulders (X: -13.5..-6.2 and +6.2..+13.5, Y_front = -31.3):
-# Verified from ALA_02 & SV_0017: 2 grand window tiers aligned with the wings + tall monumental frieze rising to Z=12.9m red cornice & Z=14.2m attic!
-build_facade_strip((-13.5, -31.3), (-6.2, -31.3), n_bays=1, floors=2, win_w=2.35, has_red_cornice=False, z_top_override=12.85)
-build_facade_strip((+6.2, -31.3), (+13.5, -31.3), n_bays=1, floors=2, win_w=2.35, has_red_cornice=False, z_top_override=12.85)
-for sx0, sx1 in [(-13.5, -6.2), (+6.2, +13.5)]:
-    add_box_minmax("stucco_main", sx0, -31.30, 10.05, sx1, -30.88, 12.85)
-    add_box_minmax("cornice_red", sx0 - 0.12, -31.66, 12.85, sx1 + 0.12, -30.88, 13.38)
-    add_box_minmax("stucco_main", sx0, -31.26, 13.38, sx1, -30.92, 14.08)
-    add_box_minmax("trani_stone", sx0 - 0.06, -31.36, 14.08, sx1 + 0.06, -30.88, 14.22)
+# Central Shoulders flanking piers (X: -13.5..-6.35 & +6.35..+13.5, Y_front = -30.85)
+build_facade_strip((-13.5, -30.85), (-6.35, -30.85), n_bays=1, floors=2, win_w=2.30, has_red_cornice=False, z_top_override=12.85)
+build_facade_strip((+6.35, -30.85), (+13.5, -30.85), n_bays=1, floors=2, win_w=2.30, has_red_cornice=False, z_top_override=12.85)
+for sx0, sx1 in [(-13.5, -6.35), (+6.35, +13.5)]:
+    add_box_mm("stucco_main", sx0, -30.85, 10.05, sx1, -30.45, 12.85)
+    add_box_mm("cornice_red", sx0 - 0.10, -31.22, 12.85, sx1 + 0.10, -30.45, 13.38)
+    add_box_mm("stucco_main", sx0, -30.82, 13.38, sx1, -30.48, 14.08)
+    add_box_mm("trani_stone", sx0 - 0.05, -30.92, 14.08, sx1 + 0.05, -30.45, 14.22)
 
-# Recessed central attic volume rising above the 2-story wings (inset by 0.45m so ZERO coplanar z-fighting!)
-add_box_minmax("stucco_main", -13.35, -30.85, 10.70, +13.35, -17.85, 14.06)
-add_box_minmax("trani_stone", -13.42, -30.90, 14.06, +13.42, -17.80, 14.20)
+# TRUE CONTINUOUS HOLLOW CROSS-SHAPED CLERESTORY & SINGLE UNIFIED ROOF DECK (verified in SAT_03 & SAT_04!):
+# Perimeter wall segments of the Cross (Transverse Front Bar [-13.45..+13.45, -30.60..-21.60] + Stem [-6.35..+6.35, -21.60..-17.40])
+cross_walls = [
+    (-13.38, -30.55, -13.02, -21.65),  # West cheek of front bar (inset 7cm from lower parapet to avoid coplanar z-fighting!)
+    (+13.02, -30.55, +13.38, -21.65),  # East cheek of front bar
+    (-13.38, -22.00,  -6.05, -21.65),  # South-West shoulder return
+    ( +6.05, -22.00, +13.38, -21.65),  # South-East shoulder return
+    ( -6.32, -21.65,  -5.95, -17.40),  # West wall of longitudinal stem
+    ( +5.95, -21.65,  +6.32, -17.40),  # East wall of longitudinal stem
+    (-13.38, -30.60, +13.38, -30.25),  # North clerestory wall behind piers
+]
+for wx0, wy0, wx1, wy1 in cross_walls:
+    add_box_mm("stucco_main", wx0, wy0, 10.75, wx1, wy1, 14.08)
+    add_box_mm("trani_stone", wx0 - 0.06, wy0 - 0.06, 14.08, wx1 + 0.06, wy1 + 0.06, 14.22)
 
-# --- Monumental Trani Stone Pronaos (X in [-6.35, +6.35]) ---
-# Two colossal semicircular-fronted Trani stone piers centered at X = -4.65 and X = +4.65
-PIER_R = 1.68
-PIER_Y = -33.05
-PIER_Z_TOP = 15.65
+# Continuous Red Cornice hugging ONLY the outer perimeter of the Cross (never cutting across the interior roof!)
+for cx0, cy0, cx1, cy1 in [
+    (-13.68, -30.72, -13.38, -21.38),
+    (+13.38, -30.72, +13.68, -21.38),
+    (-13.68, -21.68,  -6.32, -21.36),
+    ( +6.32, -21.68, +13.68, -21.36),
+    ( -6.64, -21.68,  -6.30, -17.40),
+    ( +6.30, -21.68,  +6.64, -17.40),
+]:
+    add_box_mm("cornice_red", cx0, cy0, 12.85, cx1, cy1, 13.38)
+
+# Single Unified Continuous Roof Membrane across Transverse Bar + Stem + Semicircular Exedra (Z = 13.40..13.58m)
+add_box_mm("roof_flat", -13.05, -30.25, 13.40, +13.05, -22.00, 13.58)
+add_box_mm("roof_flat",  -5.95, -22.05, 13.40,  +5.95, -17.35, 13.58)
+# Central square skylight / roof hatch at center of Cross (seen in SAT_03!)
+add_box("trani_stone", 0.0, -25.6, 13.68, 1.65, 1.65, 0.22)
+add_box("glass_clear", 0.0, -25.6, 13.80, 1.38, 1.38, 0.06)
+
+# --- Two Colossal Trani Stone Semicircular Piers WITH AUTHENTIC VERTICAL FIN ROSTRUM (crop_A & SAT_03!) ---
+PIER_R = 1.65
+PIER_Y = -32.75
+PIER_Z_CYL = 15.25
 
 for sign in (-1.0, +1.0):
-    px = sign * 4.65
-    # Rectangular shaft body tying back into central corps (Y: -33.05 .. -30.8)
-    # Build in 26 ashlar courses with subtle recessed horizontal stone joints!
-    n_courses = 26
-    z_start = 1.15
-    course_h = (PIER_Z_TOP - 0.85 - z_start) / n_courses
+    px = sign * 4.68
+    n_courses = 28
+    z_start = 1.16
+    ch = (PIER_Z_CYL - z_start) / n_courses
     for c in range(n_courses):
-        zc0 = z_start + c * course_h
-        zc1 = zc0 + course_h - 0.014
-        add_box_minmax("trani_stone", px - PIER_R, PIER_Y, zc0, px + PIER_R, -30.80, zc1)
-        add_cyl_z("trani_stone", px, PIER_Y, zc0, zc1, PIER_R, segs=20, half_front=True)
-        # Subtle recessed joint course
-        add_box_minmax("trani_joint", px - PIER_R + 0.02, PIER_Y + 0.02, zc1, px + PIER_R - 0.02, -30.82, zc1 + 0.014)
-        add_cyl_z("trani_joint", px, PIER_Y, zc1, zc1 + 0.014, PIER_R - 0.02, segs=18, half_front=True)
+        zc0 = z_start + c * ch
+        zc1 = zc0 + ch - 0.012
+        add_box_mm("trani_stone", px - PIER_R, PIER_Y, zc0, px + PIER_R, -30.50, zc1)
+        add_cyl_z("trani_stone", px, PIER_Y, zc0, zc1, PIER_R, segs=22, half_front=True)
+        add_box_mm("trani_joint", px - PIER_R + 0.015, PIER_Y + 0.015, zc1, px + PIER_R - 0.015, -30.52, zc1 + 0.012)
+        add_cyl_z("trani_joint", px, PIER_Y, zc1, zc1 + 0.012, PIER_R - 0.015, segs=20, half_front=True)
 
-    # Rounded monumental pier crown / drum cap (Z: PIER_Z_TOP - 0.85 .. PIER_Z_TOP)
-    for k in range(6):
-        t0, t1 = k / 6.0, (k + 1) / 6.0
-        shrink = 0.22 * (t1 ** 2)
-        za = PIER_Z_TOP - 0.85 + t0 * 0.85
-        zb = PIER_Z_TOP - 0.85 + t1 * 0.85
-        add_box_minmax("trani_stone", px - PIER_R + shrink * 0.4, PIER_Y + shrink, za, px + PIER_R - shrink * 0.4, -30.80, zb)
-        add_cyl_z("trani_stone", px, PIER_Y + shrink * 0.5, za, zb, PIER_R - shrink * 0.5, segs=20, half_front=True)
+    # Flat Trani stone cap on cylinder drum
+    add_cyl_z("trani_stone", px, PIER_Y, PIER_Z_CYL, PIER_Z_CYL + 0.14, PIER_R + 0.03, segs=22, half_front=True)
+    add_box_mm("trani_stone", px - PIER_R - 0.03, PIER_Y, PIER_Z_CYL, px + PIER_R + 0.03, -30.50, PIER_Z_CYL + 0.14)
 
-    # Iconic 3-stepped monumental Trani stone plinths / benches at base of each pier (ALA_01 & g_thumb.jpg!)
-    # Step 1 (lowest, furthest forward), Step 2 (middle), Step 3 (highest against pier)
-    step_defs = [
-        (-36.45, -33.05, 0.00, 0.52, PIER_R + 0.34),
-        (-35.70, -33.05, 0.52, 1.02, PIER_R + 0.22),
-        (-34.95, -33.05, 1.02, 1.52, PIER_R + 0.12),
-    ]
-    for y_fr, y_bk, za, zb, hw in step_defs:
-        add_box_minmax("trani_stone", px - hw, y_fr, za, px + hw, y_bk, zb - 0.05)
-        add_box_minmax("trani_joint", px - hw - 0.03, y_fr - 0.03, zb - 0.05, px + hw + 0.03, y_bk, zb)
+    # AUTHENTIC VERTICAL RECTANGULAR STONE FIN / ROSTRUM projecting from upper pier crown (seen in n00047 & SAT_03!)
+    fin_x = px - sign * 0.35
+    add_box_mm("trani_stone", fin_x - 0.21, PIER_Y - PIER_R - 0.62, 12.80, fin_x + 0.21, PIER_Y - 0.40, 16.05)
+    add_box_mm("trani_joint", fin_x - 0.23, PIER_Y - PIER_R - 0.64, 16.05, fin_x + 0.23, PIER_Y - 0.38, 16.14)
 
-# --- Central Grand Staircase (7 steps between X = -2.97 and X = +2.97) ---
-N_STEPS = 7
-STEP_RISE = 1.15 / N_STEPS
-STEP_RUN = 0.36
-for s in range(N_STEPS):
-    ys_front = -35.60 + s * STEP_RUN
-    add_box_minmax("trani_stone", -2.98, ys_front, s * STEP_RISE, +2.98, -30.80, (s + 1) * STEP_RISE - 0.02)
-    add_box_minmax("trani_joint", -2.98, ys_front - 0.02, (s + 1) * STEP_RISE - 0.02, +2.98, ys_front + 0.06, (s + 1) * STEP_RISE)
+    # 3-stepped monumental Trani stone plinths / benches at base of each pier
+    for y_fr, y_bk, za, zb, hw in [
+        (-36.25, -32.75, 0.00, 0.50, PIER_R + 0.32),
+        (-35.50, -32.75, 0.50, 0.98, PIER_R + 0.20),
+        (-34.75, -32.75, 0.98, 1.46, PIER_R + 0.10),
+    ]:
+        add_box_mm("trani_stone", px - hw, y_fr, za, px + hw, y_bk, zb - 0.04)
+        add_box_mm("trani_joint", px - hw - 0.025, y_fr - 0.025, zb - 0.04, px + hw + 0.025, y_bk, zb)
 
-# --- Deep Recessed Entrance Portal & Upper Flag Loggia (X in [-2.98, +2.98]) ---
-# Landing floor & portal stone surround
-add_box_minmax("trani_stone", -3.05, -33.15, 1.10, +3.05, -30.50, 1.16)
-# Stone jamb walls & lintel framing the recessed entrance vestibule
-add_box_minmax("trani_stone", -3.05, -33.20, 1.15, -2.35, -31.00, 6.55)
-add_box_minmax("trani_stone", +2.35, -33.20, 1.15, +3.05, -31.00, 6.55)
-add_box_minmax("trani_stone", -3.05, -33.25, 5.75, +3.05, -31.00, 6.95)
-# Inner vestibule walls & ceiling
-add_box_minmax("trani_stone", -2.35, -32.95, 5.55, +2.35, -31.10, 5.75)
+# --- Central Grand Staircase (7 steps rising from Z=0.0 to Z=1.16m) ---
+for s in range(7):
+    ys = -35.45 + s * 0.36
+    z0s, z1s = s * (1.16 / 7.0), (s + 1) * (1.16 / 7.0)
+    add_box_mm("trani_stone", -3.02, ys, z0s, +3.02, -31.80, z1s - 0.02)
+    add_box_mm("trani_joint", -3.02, ys - 0.02, z1s - 0.02, +3.02, ys + 0.06, z1s)
 
-# Monumental Dark Wood Portal at Y = -31.55 (width 4.70m, Z: 1.16..5.55m)
-add_box_minmax("wood_portal", -2.35, -31.62, 1.16, +2.35, -31.46, 5.55)
-# Recessed wood panels & central openable doorway detail
-for px in (-1.55, +1.55):
-    for pz in (2.15, 3.65):
-        add_box("frame_metal", px, -31.65, pz, 1.15, 0.04, 1.15)
-# Central glazed inner door & brass frame
-add_box("frame_metal", 0.0, -31.65, 2.35, 1.25, 0.06, 2.38)
-add_box("glass_dark", 0.0, -31.67, 2.45, 0.98, 0.03, 1.85)
-# Institutional Sign Plaque above doorway ("LICEO CLASSICO STATALE A. CASARDI")
-add_box("frame_metal", 0.0, -31.67, 4.78, 2.55, 0.05, 0.92)
-add_box("sign_white",  0.0, -31.70, 4.78, 2.42, 0.04, 0.80)
+# --- Monumental Entrance Vestibule, PON Plaques, Ceiling Neon & OPEN Glazed Doorway! ---
+# Flat ashlar stone wall between the two semicircular piers (X in [-3.03, +3.03], Y = -32.55)
+add_box_mm("trani_stone", -3.03, -32.55, 1.16, -2.18, -30.60, 14.75)
+add_box_mm("trani_stone", +2.18, -32.55, 1.16, +3.03, -30.60, 14.75)
+add_box_mm("trani_stone", -2.18, -32.55, 5.45, +2.18, -30.60, 7.35)
+add_box_mm("trani_stone", -2.18, -32.55, 11.75, +2.18, -30.60, 14.75)
+# Crown cornice & floodlight above central loggia (n00047!)
+add_box_mm("trani_joint", -3.08, -32.85, 14.75, +3.08, -30.55, 15.05)
+add_rod("fence_black", (0.0, -32.65, 15.05), (0.0, -33.45, 15.55), radius=0.025)
+add_box("fence_black", 0.0, -33.50, 15.55, 0.34, 0.22, 0.12)
 
-# --- Piano Nobile Recessed Loggia with Balcony & 3 Flags (Z: 6.95 .. 12.10 m) ---
-# Stone balcony parapet at Y = -32.85 (Z: 6.95 .. 8.05 m)
-add_box_minmax("trani_stone", -2.96, -32.92, 6.96, +2.96, -32.56, 7.95)
-add_box_minmax("trani_joint", -2.96, -33.00, 7.95, +2.96, -32.52, 8.10)
-# Loggia side walls & coffered ceiling
-add_box_minmax("trani_stone", -2.98, -32.95, 6.95, -2.55, -30.80, 12.20)
-add_box_minmax("trani_stone", +2.55, -32.95, 6.95, +2.98, -30.80, 12.20)
-add_box_minmax("trani_stone", -2.98, -33.05, 11.95, +2.98, -30.80, 12.65)
-# Rear glazed wall of the loggia at Y = -31.15
-build_recessed_window(
-    (0.0, -31.15), (1.0, 0.0), (0.0, -1.0),
-    w=4.30, z0=7.25, z1=11.45, wall_depth=0.35, mullion_cols=4, has_transom=True
+# Colored PON Institutional Plaques flanking the portal (observed in n00047 & ALA_01!)
+# Left side: light-blue upper plaque + yellow lower plaque
+add_box("desk_blue",     -2.60, -32.58, 4.15, 0.68, 0.03, 0.92)
+add_box("plaque_yellow", -2.60, -32.58, 3.18, 0.68, 0.03, 0.88)
+# Right side: green upper plaque + 4 small accreditation plaques
+add_box("flag_green",    +2.60, -32.58, 4.18, 0.68, 0.03, 0.86)
+for r_i, pz in enumerate((3.52, 3.24)):
+    for c_i, px_o in enumerate((+2.42, +2.76)):
+        add_box("plaque_yellow" if (r_i + c_i) % 2 == 0 else "sign_white", px_o, -32.58, pz, 0.28, 0.03, 0.20)
+
+# Portal soffit linear neon fixture + vestibule floor
+add_box_mm("trani_stone", -2.18, -33.00, 1.12, +2.18, -30.55, 1.16)
+add_box("sign_white", 0.0, -31.85, 5.42, 0.12, 1.15, 0.05)
+
+# Dark brown paneled portal surround at Y = -31.15 with OPEN central glazed brass entrance doors!
+add_box_mm("wood_portal", -2.18, -31.22, 1.16, -0.82, -31.06, 5.45)
+add_box_mm("wood_portal", +0.82, -31.22, 1.16, +2.18, -31.06, 5.45)
+add_box_mm("wood_portal", -0.82, -31.22, 3.78, +0.82, -31.06, 5.45)
+# White Marble Institutional Plaque ("LICEO CLASSICO STATALE ALFREDO CASARDI BARLETTA")
+add_box("wood_portal", 0.0, -31.25, 4.62, 1.72, 0.05, 0.86)
+add_box("sign_white",  0.0, -31.28, 4.62, 1.58, 0.04, 0.74)
+# Double brass-gold glazed vestibule doors: left closed, right swung open 75 deg into the Grand Atrium!
+add_box("frame_gold", -0.41, -31.14, 2.46, 0.78, 0.06, 2.58)
+add_box("glass_clear",-0.41, -31.14, 2.46, 0.66, 0.02, 2.38)
+add_box("frame_gold", +0.76, -30.72, 2.46, 0.78, 0.06, 2.58, rot_z=math.radians(75.0))
+add_box("glass_clear",+0.76, -30.72, 2.46, 0.66, 0.02, 2.38, rot_z=math.radians(75.0))
+
+# --- Deep Recessed Square Upper Loggia (3x3 champagne-gold mullions, molded frame, low rail, IT & EU flags!) ---
+# Molded Trani stone picture-frame surround around loggia opening (X: -2.18..+2.18, Z: 7.35..11.75)
+add_box_mm("trani_joint", -2.36, -32.66, 7.20, +2.36, -32.52, 7.42)
+add_box_mm("trani_joint", -2.36, -32.66, 11.72, +2.36, -32.52, 11.90)
+add_box_mm("trani_joint", -2.36, -32.66, 7.42, -2.18, -32.52, 11.72)
+add_box_mm("trani_joint", +2.18, -32.66, 7.42, +2.36, -32.52, 11.72)
+# Deep stone soffit & sill of loggia
+add_box_mm("trani_stone", -2.18, -32.55, 7.35, +2.18, -31.00, 7.48)
+add_box_mm("trani_stone", -2.18, -32.55, 11.62, +2.18, -31.00, 11.75)
+# 3x3 Champagne-gold monumental glazed screen at Y = -31.18 (transparent into First-Floor Hall!)
+build_detailed_window(
+    (0.0, -31.18), (1.0, 0.0), (0.0, -1.0),
+    w=4.20, z0=7.48, z1=11.60, wall_depth=0.32, mullion_cols=3, frame_mat="frame_gold"
 )
-add_box_minmax("stucco_main", -2.55, -31.15, 6.95, +2.55, -30.65, 7.25)
-add_box_minmax("stucco_main", -2.55, -31.15, 11.45, +2.55, -30.65, 12.00)
-
-# 3 Inclined Flagpoles on the Loggia Balcony (Italian Flag + EU Flag + Institutional Flag)
-flag_specs = [
-    (-0.55, ["flag_green", "sign_white", "flag_red"]),
-    ( 0.00, ["flag_eu", "flag_eu", "flag_eu"]),
-    (+0.55, ["flag_green", "sign_white", "flag_red"]),
-]
-for fx, stripes in flag_specs:
-    # Inclined metal pole
-    for seg_i in range(10):
-        t = seg_i / 10.0
-        add_box("pv_frame", fx, -32.85 - t * 1.15, 7.85 + t * 1.95, 0.04, 0.16, 0.22)
-    # Draped 3-stripe flag
-    for si, smat in enumerate(stripes):
-        add_box(smat, fx + (si - 1) * 0.16, -33.65, 8.85 - si * 0.04, 0.16, 0.45, 0.72)
-
-# Upper Attic Wall tying the two monumental piers (Z: 12.65 .. 14.95 m)
-add_box_minmax("trani_stone", -3.05, -32.75, 12.65, +3.05, -30.80, 14.75)
-add_box_minmax("trani_joint", -3.15, -32.92, 14.75, +3.15, -30.75, 15.02)
+# Low protective metal rail across loggia sill + 2 authentic inclined flags (IT & EU, n00047!)
+add_box("frame_gold", 0.0, -32.15, 7.82, 4.25, 0.04, 0.04)
+for fx, flag_mats in [(-0.28, ["flag_green", "sign_white", "flag_red"]), (+0.28, ["flag_eu", "flag_eu", "flag_eu"])]:
+    add_rod("pv_frame", (fx, -32.15, 7.55), (fx, -33.25, 9.65), radius=0.022)
+    for si, sm in enumerate(flag_mats):
+        add_box(sm, fx + (si - 1) * 0.14, -32.92, 8.65 - si * 0.04, 0.14, 0.42, 0.78)
 
 
-# ---------------------------------------------------------------------------
-# 3. SEMICIRCULAR COURTYARD EXEDRA / APSE (Center X=0, Y=-17.4, Radius=6.4 m)
-#    Visible in SAT_03, SAT_04, and through Via Liberta gate in SV_0576!
-# ---------------------------------------------------------------------------
-EX_CX, EX_CY = 0.0, -17.4
-EX_R = 6.35
-EX_BAYS = 7
-for b in range(EX_BAYS):
-    # Angle from 0 (East, +X) to pi (West, -X) -> bulges into courtyard (+Y)!
-    a0 = math.pi * b / EX_BAYS
-    a1 = math.pi * (b + 1) / EX_BAYS
-    # Go from a0 to a1: p0 = (R cos a0, CY + R sin a0), p1 = (R cos a1, CY + R sin a1)
-    # Vector p0->p1 has dx < 0, dy > then < 0 -> right-hand normal (dy, -dx) points OUTWARD (+cos, +sin)!
+# --- Semicircular Courtyard Exedra (7 curved bays, 3 window tiers, curved red cornice) ---
+EX_CX, EX_CY, EX_R = 0.0, -17.4, 6.35
+for b in range(7):
+    a0 = math.pi * b / 7.0
+    a1 = math.pi * (b + 1) / 7.0
     p0 = (EX_CX + EX_R * math.cos(a0), EX_CY + EX_R * math.sin(a0))
     p1 = (EX_CX + EX_R * math.cos(a1), EX_CY + EX_R * math.sin(a1))
-    build_facade_strip(
-        p0, p1, n_bays=1, floors=3, win_w=1.45,
-        has_pilasters=True, has_red_cornice=True, basement_vents=False, z_top_override=14.08
-    )
+    build_facade_strip(p0, p1, n_bays=1, floors=3, win_w=1.52, has_pilasters=True, has_red_cornice=True, z_top_override=14.08)
 
-# Solid roof & interior core volume inset 0.55m behind outer walls so zero clipping of recessed windows!
-add_box_minmax("roof_flat", -38.85, -29.45, 0.0, +38.85, -17.95, 10.75)
-add_box_minmax("roof_flat", -38.85, -17.95, 0.0, -28.95, +33.65, 10.75)
-add_box_minmax("roof_flat", +28.95, -17.95, 0.0, +38.85, +33.65, 10.75)
-add_box_minmax("roof_flat", -13.05, -30.75, 10.75, +13.05, -17.95, 13.55)
-# Semicircular roof deck of Exedra (inset 0.58m so all 21 curved Exedra windows show deep glass & mullions!)
-ex_poly = [(EX_CX + (EX_R - 0.58) * math.cos(math.pi * i / 28), EX_CY + (EX_R - 0.58) * math.sin(math.pi * i / 28)) for i in range(29)]
-add_prism_xy("roof_flat", ex_poly, 0.0, 13.45)
+# Semicircular Exedra roof slab unified at Z: 13.40..13.58m with radial membrane seams (SAT_04!)
+ex_roof_poly = [(EX_CX + (EX_R - 0.35) * math.cos(math.pi * i / 28), EX_CY + (EX_R - 0.35) * math.sin(math.pi * i / 28)) for i in range(29)]
+add_prism_xy("roof_flat", ex_roof_poly, 13.40, 13.58)
+for rad_i in range(1, 7):
+    ar = math.pi * rad_i / 7.0
+    add_rod("trani_joint", (EX_CX, EX_CY, 13.59),
+            (EX_CX + (EX_R - 0.42) * math.cos(ar), EX_CY + (EX_R - 0.42) * math.sin(ar), 13.59), radius=0.025, segs=6)
 
-# Roof central spine curbs observed in SAT_05 & SAT_07
-add_box_minmax("trani_stone", -34.1, -16.0, 10.75, -33.7, +32.5, 11.05)
-add_box_minmax("trani_stone", +33.7, -16.0, 10.75, +34.1, +32.5, 11.05)
+# Twin Exterior Courtyard Staircases flanking the Exedra with Brick-Terracotta Parapet Cheeks + Floodlight Poles (SAT_04!)
+for sgn in (-1.0, +1.0):
+    scx = sgn * 9.2
+    add_box_mm("trani_stone", scx - 1.8, -17.4, 0.0, scx + 1.8, -15.6, 1.16)
+    for st in range(5):
+        add_box_mm("trani_stone", scx - 1.5, -15.6 + st * 0.32, (4 - st) * 0.23, scx + 1.5, -15.28 + st * 0.32, (5 - st) * 0.23)
+    add_box_mm("court_red",   scx - 1.88, -17.4, 0.0, scx - 1.65, -13.9, 1.38)
+    add_box_mm("court_red",   scx + 1.65, -17.4, 0.0, scx + 1.88, -13.9, 1.38)
+    add_box_mm("trani_stone", scx - 1.92, -17.4, 1.38, scx - 1.62, -13.86, 1.48)
+    add_box_mm("trani_stone", scx + 1.62, -17.4, 1.38, scx + 1.92, -13.86, 1.48)
+    # Tall Courtyard Sports Floodlight Pole (visible with diagonal shadows in SAT_04!)
+    fl_px, fl_py = sgn * 8.4, -12.8
+    add_cyl_z("fence_black", fl_px, fl_py, 0.0, 8.8, 0.075, segs=8)
+    add_box("fence_black", fl_px, fl_py + 0.12, 8.85, 0.85, 0.14, 0.10)
+    for fx_off in (-0.28, +0.28):
+        add_box("pv_frame", fl_px + fx_off, fl_py + 0.22, 8.95, 0.26, 0.18, 0.16)
+
+# Small Glass Greenhouse / Conservatory + Planter Pots & Manhole Covers in NW Courtyard (SAT_04!)
+add_box_mm("rustic_base", -16.8, -17.2, 0.0, -13.6, -13.8, 0.45)
+add_box("glass_clear", -15.2, -15.5, 1.45, 3.05, 3.25, 2.00)
+for gx in (-16.7, -15.2, -13.7):
+    for gy in (-17.1, -15.5, -13.9):
+        add_box("frame_dark", gx, gy, 1.45, 0.06, 0.06, 2.05)
+add_box("glass_clear", -15.2, -15.5, 2.52, 3.15, 3.35, 0.12)
+for mh_x, mh_y in [(-11.5, -12.2), (-6.8, -10.8), (+7.2, -11.4), (-22.0, -14.5)]:
+    add_box("frame_dark", mh_x, mh_y, 0.04, 0.68, 0.68, 0.02)
+for pot_x in (-17.6, -13.0):
+    add_box("court_red",   pot_x, -14.5, 0.25, 0.55, 0.55, 0.45)
+    add_box("hedge_green", pot_x, -14.5, 0.58, 0.62, 0.62, 0.35)
 
 
 # ---------------------------------------------------------------------------
-# 4. SOUTH BLOCK ON VIA LIBERTA (OSM way 1432247006 — 45.0 m x 13.0/18.6 m, 3 floors)
-#    Verified from SV_0560..SV_0576 & SAT_06!
+# 3. HOLLOW ROOF DECKS & ROOFTOP TECHNICAL VOLUMES / SOLAR / SKYLIGHTS (SAT_03..07!)
 # ---------------------------------------------------------------------------
-# Main 3-story body X in [-22.5, +22.5], Y in [+20.5, +33.2] + courtyard projection X in [-11.5, +11.5], Y in [+15.0, +20.5]
-# South facade facing Via Liberta (outward +Y -> go from East +22.5 to West -22.5): 9 paired window bays!
-build_facade_strip((+22.5, +33.2), (-22.5, +33.2), n_bays=9, floors=3, win_w=2.35, has_red_cornice=False, z_top_override=13.75)
-# East & West side walls of South block
-build_facade_strip((+22.5, +20.5), (+22.5, +33.2), n_bays=3, floors=3, win_w=1.85, has_red_cornice=False, z_top_override=13.75)
-build_facade_strip((-22.5, +33.2), (-22.5, +20.5), n_bays=3, floors=3, win_w=1.85, has_red_cornice=False, z_top_override=13.75)
-# Courtyard-facing step & central projection (gym/auditorium wing)
-build_facade_strip((-22.5, +20.5), (-11.5, +20.5), n_bays=2, floors=3, win_w=1.95, has_red_cornice=False, z_top_override=13.75)
-build_facade_strip((+11.5, +20.5), (+22.5, +20.5), n_bays=2, floors=3, win_w=1.95, has_red_cornice=False, z_top_override=13.75)
+# Roof slabs ONLY at roof level (Z: 10.55..10.82m), including the two shoulder pockets flanking the Exedra stem!
+add_box_mm("roof_flat", -39.05, -29.65, 10.55, -13.38, -17.75, 10.82)
+add_box_mm("roof_flat", +13.38, -29.65, 10.55, +39.05, -17.75, 10.82)
+add_box_mm("roof_flat", -13.42, -21.65, 10.55,  -6.32, -17.75, 10.82)
+add_box_mm("roof_flat",  +6.32, -21.65, 10.55, +13.42, -17.75, 10.82)
+add_box_mm("roof_flat", -39.05, -17.75, 10.55, -28.75, +33.85, 10.82)
+add_box_mm("roof_flat", +28.75, -17.75, 10.55, +39.05, +33.85, 10.82)
+# Spine curbs & transverse expansion-joint seams along East, West & North roofs (seen in SAT_05 & SAT_07!)
+add_box_mm("trani_stone", -34.1, -16.0, 10.82, -33.7, +32.5, 11.10)
+add_box_mm("trani_stone", +33.7, -16.0, 10.82, +34.1, +32.5, 11.10)
+for y_seam in range(-15, 33, 6):
+    add_box_mm("trani_joint", -38.9, y_seam - 0.05, 10.82, -28.9, y_seam + 0.05, 10.85)
+    add_box_mm("trani_joint", +28.9, y_seam - 0.05, 10.82, +38.9, y_seam + 0.05, 10.85)
+for x_seam in (-34.0, -28.0, -22.0, -16.0, +16.0, +22.0, +28.0, +34.0):
+    add_box_mm("trani_joint", x_seam - 0.05, -29.5, 10.82, x_seam + 0.05, -17.9, 10.85)
+
+# Rooftop Staircase Penthouse + HVAC Chillers & Vent Chimneys on East & West Wings (SAT_05!)
+add_box_mm("stucco_main", +31.4, +24.5, 10.82, +36.6, +28.4, 13.15)
+add_box_mm("pv_frame",    +31.25,+24.35,13.15, +36.75,+28.55,13.28)
+add_box("frame_dark",     +34.0, +24.48,11.95, 0.95, 0.08, 2.05)
+for hv_x, hv_y, hv_z in [(+33.8, +21.5, 10.82), (+35.4, +21.5, 10.82), (-35.0, +27.5, 10.82), (+17.5, +26.5, 13.25), (+19.4, +26.5, 13.25)]:
+    add_box("sign_white", hv_x, hv_y, hv_z + 0.52, 1.15, 0.65, 0.98)
+    add_cyl_z("fence_black", hv_x - 0.25, hv_y + 0.34, hv_z + 0.55, hv_z + 0.58, 0.22, segs=12)
+for vc_x, vc_y in [(-32.0, -24.0), (+32.0, -24.0), (-35.5, +8.0), (+35.5, -4.0)]:
+    add_cyl_z("pv_frame", vc_x, vc_y, 10.82, 11.65, 0.14, segs=10)
+    add_cyl_z("pv_frame", vc_x, vc_y, 11.65, 11.74, 0.24, segs=10)
+
+
+# ---------------------------------------------------------------------------
+# 4. SOUTH BLOCK ON VIA LIBERTA (3 Floors + Indoor Gym + Fire Stairs + Skylights + PV)
+# ---------------------------------------------------------------------------
+build_facade_strip((+22.5, +33.2), (-22.5, +33.2), n_bays=9, floors=3, win_w=2.30,
+                   has_red_cornice=False, ground_grilles=True, frame_mat="frame_dark", shutter_seed=9, z_top_override=13.75)
+build_facade_strip((+22.5, +20.5), (+22.5, +33.2), n_bays=3, floors=3, win_w=1.85, has_red_cornice=False, frame_mat="frame_dark", z_top_override=13.75)
+build_facade_strip((-22.5, +33.2), (-22.5, +20.5), n_bays=3, floors=3, win_w=1.85, has_red_cornice=False, frame_mat="frame_dark", z_top_override=13.75)
+build_facade_strip((-22.5, +20.5), (-11.5, +20.5), n_bays=2, floors=3, win_w=1.95, has_red_cornice=False, door_bay=0, z_top_override=13.75)
+build_facade_strip((+11.5, +20.5), (+22.5, +20.5), n_bays=2, floors=3, win_w=1.95, has_red_cornice=False, door_bay=1, z_top_override=13.75)
 build_facade_strip((-11.5, +20.5), (-11.5, +15.0), n_bays=1, floors=2, win_w=1.80, has_red_cornice=False, z_top_override=11.20)
 build_facade_strip((+11.5, +15.0), (+11.5, +20.5), n_bays=1, floors=2, win_w=1.80, has_red_cornice=False, z_top_override=11.20)
-build_facade_strip((-11.5, +15.0), (+11.5, +15.0), n_bays=5, floors=2, win_w=2.10, has_red_cornice=False, z_top_override=11.20)
+build_facade_strip((-11.5, +15.0), (+11.5, +15.0), n_bays=5, floors=2, win_w=2.10, has_red_cornice=False, door_bay=2, z_top_override=11.20)
 
-# Solid roof slabs for South block
-add_box_minmax("roof_flat", -21.95, +21.05, 0.0, +21.95, +32.65, 13.10)
-add_box_minmax("roof_flat", -10.95, +15.55, 0.0, +10.95, +21.05, 10.60)
+# Close Upper 3rd-Floor North Clerestory Wall of South Block above the 2-Story Gym Projection (Y=+20.5, X=-11.5..+11.5, Z=10.75..13.75)!
+s3_pitch = 23.0 / 5.0
+for sb in range(5):
+    sx_a = -11.5 + sb * s3_pitch
+    sx_b = sx_a + s3_pitch
+    sx_c = 0.5 * (sx_a + sx_b)
+    add_box_mm("stucco_main", sx_a, +20.50, 10.72, sx_c - 0.95, +20.90, 11.95)
+    add_box_mm("stucco_main", sx_c + 0.95, +20.50, 10.72, sx_b, +20.90, 11.95)
+    build_detailed_window((sx_c, +20.50), (1.0, 0.0), (0.0, -1.0), w=1.90, z0=10.82, z1=11.95, wall_depth=0.40, mullion_cols=3, frame_mat="frame_dark")
+add_box_mm("stucco_main", -11.5, +20.50, 11.95, +11.5, +20.90, 12.92)
+add_box_mm("stucco_trim", -11.5, +20.25, 12.92, +11.5, +20.88, 13.38)
+add_box_mm("stucco_main", -11.5, +20.47, 13.38, +11.5, +20.84, 13.63)
+add_box_mm("trani_stone", -11.5, +20.41, 13.63, +11.5, +20.88, 13.75)
 
-# External Fire-Escape Staircase on SE facade along Via Liberta (seen in SV_0560..SV_0564 & ALA_12!)
-# Landings at Z = 4.5m and Z = 8.2m with inclined ramps and teal-green railings
-add_box_minmax("trani_stone", +18.5, +33.2, 8.05, +22.2, +34.8, 8.30)
-add_box_minmax("trani_stone", +10.2, +33.2, 4.35, +13.6, +34.8, 4.60)
-# Inclined stair flights
-for st_i in range(14):
-    t = st_i / 14.0
-    add_box("trani_stone", +13.6 + t * 4.9, +34.0, 4.55 + t * 3.55, 0.42, 1.35, 0.22)
-    add_box("trani_stone", +4.8 + t * 5.4,  +34.0, 0.25 + t * 4.15, 0.42, 1.35, 0.22)
-# Stair columns & safety railings
-for sx in (+5.0, +10.2, +13.6, +18.5, +22.0):
-    zh = 9.2 if sx >= 18.0 else (5.5 if sx >= 10.0 else 1.4)
+# Hollow Roof Slabs of South Block + Ribbed Gym Roof + South Shed Band with 9 Rectangular Skylights (SAT_06!)
+add_box_mm("roof_flat", -22.15, +20.85, 13.00, +22.15, +32.85, 13.25)
+add_box_mm("roof_flat", -11.15, +15.35, 10.50, +11.15, +20.85, 10.78)
+for rib_x in range(-10, 11, 2):
+    add_box_mm("trani_joint", rib_x - 0.06, +15.40, 10.78, rib_x + 0.06, +20.50, 10.83)
+# Lower skylight gallery strip along Via Liberta foot + 9 skylights (SAT_06!)
+add_box_mm("roof_flat", -20.5, +33.2, 3.65, +4.2, +34.9, 3.90)
+add_box_mm("stucco_main", -20.5, +34.75, 0.0, +4.2, +34.95, 3.85)
+for sk_i in range(9):
+    skx = -19.0 + sk_i * 2.65
+    add_box("pv_frame",    skx, +34.05, 3.98, 1.45, 0.95, 0.16)
+    add_box("glass_clear", skx, +34.05, 4.08, 1.32, 0.82, 0.05)
+
+# Detailed Fire-Escape Staircase on SE facade with white stepped stringers, teal posts & yellow handrails (crop_B!)
+add_box_mm("sign_white", +18.4, +33.2, 8.10, +22.2, +34.85, 8.32)
+add_box_mm("sign_white", +10.2, +33.2, 4.42, +13.6, +34.85, 4.64)
+for st_i in range(15):
+    t = st_i / 15.0
+    add_box("sign_white", +13.6 + t * 4.8, +34.05, 4.62 + t * 3.52, 0.40, 1.32, 0.18)
+    add_box("sign_white", +4.8  + t * 5.4, +34.05, 0.20 + t * 4.25, 0.42, 1.32, 0.18)
+# Yellow safety handrails (seen in SV_0562!)
+add_rod("plaque_yellow", (+4.8, +34.72, 1.15), (+10.2, +34.72, 5.40), radius=0.03)
+add_rod("plaque_yellow", (+10.2,+34.72, 5.40), (+13.6, +34.72, 5.40), radius=0.03)
+add_rod("plaque_yellow", (+13.6,+34.72, 5.40), (+18.4, +34.72, 9.05), radius=0.03)
+add_rod("plaque_yellow", (+18.4,+34.72, 9.05), (+22.2, +34.72, 9.05), radius=0.03)
+for sx in (+4.9, +7.6, +10.2, +13.6, +16.0, +18.4, +22.0):
+    zh = 9.1 if sx >= 18.0 else (5.45 if sx >= 10.0 else 3.2)
     add_box("fence_teal", sx, +34.75, 0.5 * zh, 0.12, 0.12, zh)
 
+# Second steel fire-escape stair inside West driveway gap (observed in SV_0576!)
+add_box_mm("frame_dark", -24.2, +24.0, 4.5, -22.5, +26.2, 4.7)
+add_box_mm("frame_dark", -24.2, +24.0, 8.3, -22.5, +26.2, 8.5)
+for zf in range(28):
+    add_box("frame_dark", -23.35, +22.2 + (zf % 7) * 0.30, 0.3 + zf * 0.30, 1.1, 0.28, 0.08)
+add_cyl_z("frame_dark", -23.9, +25.1, 0.0, 9.4, 0.10, segs=10)
 
-# ---------------------------------------------------------------------------
-# 5. ROOFTOP PHOTOVOLTAIC ARRAYS (Verified from SAT_03 & SAT_06!)
-# ---------------------------------------------------------------------------
-def add_solar_array(x0, x1, y_row, z_base, n_panels):
+# Rooftop Photovoltaic Arrays (SAT_03: 2 rows on NW wing; SAT_06: 2 double-module rows on South block!)
+def add_solar_row(x0, x1, y_row, z_base, n_panels, depth=1.65):
     pw = (x1 - x0) / n_panels
     for i in range(n_panels):
         cx = x0 + (i + 0.5) * pw
-        # Tilted south (+Y) at 20 deg -> in our coords +Y is South, so tilt -20 deg around X
-        bm = BMS["pv_panel"]
-        ret = bmesh.ops.create_cube(bm, size=1.0)
-        mat = (
-            Matrix.Translation((cx, y_row, z_base + 0.35))
-            @ Matrix.Rotation(math.radians(-20.0), 4, "X")
-            @ Matrix.Diagonal((pw - 0.08, 1.65, 0.05, 1.0))
-        )
-        bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
-        add_box("pv_frame", cx, y_row, z_base + 0.16, 0.06, 1.20, 0.32)
+        add_box("pv_frame", cx, y_row, z_base + 0.34, pw - 0.04, depth + 0.04, 0.04, rot_x=math.radians(-18.0))
+        add_box("pv_panel", cx, y_row, z_base + 0.36, pw - 0.10, depth - 0.04, 0.04, rot_x=math.radians(-18.0))
+        add_box("pv_frame", cx, y_row - 0.45, z_base + 0.15, 0.05, 0.05, 0.30)
+        add_box("pv_frame", cx, y_row + 0.45, z_base + 0.24, 0.05, 0.05, 0.45)
 
-# 2 long rows on NW wing roof (SAT_03)
-add_solar_array(-37.5, -16.0, -25.8, 10.75, 18)
-add_solar_array(-37.5, -16.0, -21.8, 10.75, 18)
-
-# 3 long rows on South block roof (SAT_06)
-add_solar_array(-19.5, +16.5, +23.2, 13.10, 28)
-add_solar_array(-19.5, +16.5, +26.2, 13.10, 28)
-add_solar_array(-19.5, +16.5, +29.2, 13.10, 28)
+add_solar_row(-37.8, -16.2, -25.8, 10.82, 18)
+add_solar_row(-37.8, -16.2, -21.8, 10.82, 18)
+add_solar_row(-19.2, +14.5, +24.4, 13.25, 26, depth=2.65)
+add_solar_row(-19.2, +14.5, +28.2, 13.25, 26, depth=2.65)
 
 
 # ---------------------------------------------------------------------------
-# 6. INTERNAL COURTYARD, TWO SPORTS COURTS, PIAZZALE, GARDENS & FENCES
+# 5. WALKABLE INTERIORS: FLOORS, STAIRCASES, CORRIDORS & FURNISHED ROOMS!
 # ---------------------------------------------------------------------------
-# Surrounding urban plinth (streets + sidewalks)
-add_box_minmax("asphalt",      -54.0, -48.0, -0.28, +54.0, +48.0, -0.08)
-add_box_minmax("paving_light", -46.5, -40.5, -0.08, +46.5, +38.5,  0.00)
+# Floor heights:
+#   Z_GF = 1.16 m (Ground / Raised Main Floor — entered directly from front steps & side doors!)
+#   Z_F1 = 5.56 m (First Floor — reached via Grand Atrium Twin Staircase + 2 South Wing stairs!)
+#   Z_CEIL = 9.98 m (First-floor ceiling slab under roof)
 
-# Courtyard paving
-add_box_minmax("paving_light", -28.4, -17.4, 0.00, +28.4, +20.5, 0.03)
+Z_GF = 1.16
+Z_F1 = 5.56
+Z_CEIL = 9.98
 
-# Sports Court 1 (West side, oriented East-West — Basketball/Futsal, SAT_04!)
-c1x, c1y = -13.5, +2.2
-add_box("court_red",   c1x, c1y, 0.04, 24.5, 14.2, 0.02)
-add_box("court_green", c1x, c1y, 0.055, 21.5, 11.6, 0.02)
-# White boundary & center lines
-for dy in (-5.75, +5.75):
-    add_box("court_line", c1x, c1y + dy, 0.07, 21.6, 0.12, 0.01)
-for dx in (-10.75, 0.0, +10.75):
-    add_box("court_line", c1x + dx, c1y, 0.07, 0.12, 11.6, 0.01)
-# Center circle & basketball hoops
-for i in range(24):
-    a = 2 * math.pi * i / 24
-    add_box("court_line", c1x + 2.4 * math.cos(a), c1y + 2.4 * math.sin(a), 0.07, 0.45, 0.12, 0.01, rot_z=a)
-for sx in (-11.2, +11.2):
-    add_box("fence_black", c1x + sx, c1y, 1.65, 0.12, 0.12, 3.30)
-    add_box("sign_white",  c1x + sx * 0.94, c1y, 3.05, 0.08, 1.60, 1.05)
-    add_box("cornice_red", c1x + sx * 0.90, c1y, 2.75, 0.45, 0.45, 0.05)
+# --- Ground Floor Slabs (continuous across entire C-building + Exedra + South Block!) ---
+add_box_mm("floor_terrazzo", -39.0, -29.6, 0.95, +39.0, -17.8, Z_GF)
+add_box_mm("floor_terrazzo", -13.1, -30.5, 0.95, +13.1, -29.6, Z_GF)
+add_box_mm("floor_terrazzo", -39.0, -17.8, 0.95, -28.8, +33.8, Z_GF)
+add_box_mm("floor_terrazzo", +28.8, -17.8, 0.95, +39.0, +33.8, Z_GF)
+add_prism_xy("floor_terrazzo", ex_roof_poly, 0.95, Z_GF)
 
-# Sports Court 2 (East side, oriented North-South — Volleyball/Basketball, SAT_04!)
-c2x, c2y = +17.5, +1.5
-add_box("court_red",   c2x, c2y, 0.04, 15.6, 23.5, 0.02)
-add_box("court_green", c2x, c2y, 0.055, 12.6, 20.5, 0.02)
-for dx in (-6.25, +6.25):
-    add_box("court_line", c2x + dx, c2y, 0.07, 0.12, 20.6, 0.01)
-for dy in (-10.25, 0.0, +10.25):
-    add_box("court_line", c2x, c2y + dy, 0.07, 12.6, 0.12, 0.01)
-# Volleyball net posts
-for dx in (-6.6, +6.6):
-    add_box("fence_black", c2x + dx, c2y, 1.25, 0.10, 0.10, 2.50)
-add_box("court_line", c2x, c2y, 2.15, 13.2, 0.04, 0.75)
+# --- First Floor Slabs (Z = 5.34..5.56m, leaving stairwell openings at X in [-11.8,-7.8] & [+7.8,+11.8] in Atrium,
+#     and stairwell openings at Y in [+29.2, +33.5] at South ends of East & West wings!) ---
+# Central Atrium First Floor landing & gallery around twin stairs:
+add_box_mm("floor_terrazzo", -7.8,  -30.5, 5.34, +7.8,  -17.8, Z_F1)
+add_box_mm("floor_terrazzo", -13.1, -23.0, 5.34, -7.8,  -17.8, Z_F1)
+add_box_mm("floor_terrazzo", +7.8,  -23.0, 5.34, +13.1, -17.8, Z_F1)
+# North-West & North-East Wing First Floor slabs:
+add_box_mm("floor_terrazzo", -39.0, -29.6, 5.34, -13.1, -17.8, Z_F1)
+add_box_mm("floor_terrazzo", +13.1, -29.6, 5.34, +39.0, -17.8, Z_F1)
+# West & East Wing First Floor slabs (stopping at Y=+29.2 for South stairwell openings, with landing Y=+31.8..+33.8):
+add_box_mm("floor_terrazzo", -39.0, -17.8, 5.34, -28.8, +29.2, Z_F1)
+add_box_mm("floor_terrazzo", +28.8, -17.8, 5.34, +39.0, +29.2, Z_F1)
+# Semicircular Exedra First-Floor Aula Magna slab:
+add_prism_xy("floor_terrazzo", ex_roof_poly, 5.34, Z_F1)
 
-# --- Front Piazzale Landscaped Planter Beds & Benches (Via d'Aragona, OSM ways 61556980..99) ---
+# --- Interior Ceilings (Z = 9.98..10.18m on wings, Z = 13.20..13.40m in Central Aula Magna) ---
+add_box_mm("interior_wall", -39.0, -29.6, Z_CEIL, -13.4, -17.8, Z_CEIL + 0.18)
+add_box_mm("interior_wall", +13.4, -29.6, Z_CEIL, +39.0, -17.8, Z_CEIL + 0.18)
+add_box_mm("interior_wall", -39.0, -17.8, Z_CEIL, -28.8, +33.8, Z_CEIL + 0.18)
+add_box_mm("interior_wall", +28.8, -17.8, Z_CEIL, +39.0, +33.8, Z_CEIL + 0.18)
+
+
+def add_doorway_wall(p0, p1, z0, z1, door_positions=(), door_w=1.25, door_h=2.30, thick=0.18, open_doors=True):
+    """Build an interior partition wall from p0 to p1 with real walkable open doorways & wood doors!"""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dy)
+    if L <= 0.05:
+        return
+    tx, ty = dx / L, dy / L
+    nx, ny = dy / L, -dx / L
+    rot_z = math.atan2(ty, tx)
+
+    doors = sorted(door_positions)
+    cur = 0.0
+    for du in doors:
+        u_a = max(cur, du - 0.5 * door_w)
+        u_b = min(L, du + 0.5 * door_w)
+        if u_a > cur + 0.02:
+            uc = 0.5 * (cur + u_a)
+            add_box("interior_wall", p0[0] + uc * tx, p0[1] + uc * ty, 0.5 * (z0 + z1), u_a - cur, thick, z1 - z0, rot_z=rot_z)
+        uc_d = 0.5 * (u_a + u_b)
+        ox, oy = p0[0] + uc_d * tx, p0[1] + uc_d * ty
+        # Glazed transom window above door + lintel above transom (authentic Italian Liceo doorway!)
+        trans_h = min(0.52, max(0.0, (z1 - (z0 + door_h)) - 0.35))
+        if trans_h > 0.15:
+            add_box("wood_warm",  ox, oy, z0 + door_h + trans_h + 0.025, door_w + 0.14, thick + 0.045, 0.06, rot_z=rot_z)
+            add_box("glass_clear",ox, oy, z0 + door_h + 0.5 * trans_h + 0.02, door_w - 0.04, 0.02, trans_h - 0.04, rot_z=rot_z)
+            z_lintel_bot = z0 + door_h + trans_h + 0.05
+        else:
+            z_lintel_bot = z0 + door_h
+        add_box("interior_wall", ox, oy, 0.5 * (z_lintel_bot + z1), u_b - u_a, thick, z1 - z_lintel_bot, rot_z=rot_z)
+        # Wood door frame jambs & head + classroom number plaque beside door!
+        for sgn in (-1.0, +1.0):
+            add_box("wood_warm", ox + sgn * 0.5 * door_w * tx, oy + sgn * 0.5 * door_w * ty, z0 + 0.5 * (door_h + trans_h), 0.07, thick + 0.04, door_h + trans_h, rot_z=rot_z)
+        add_box("wood_warm", ox, oy, z0 + door_h + 0.035, door_w + 0.14, thick + 0.04, 0.07, rot_z=rot_z)
+        # Brass/blue classroom sign plate beside doorway on both faces
+        for f_sgn in (-1.0, +1.0):
+            add_box("desk_blue", ox + (0.5 * door_w + 0.24) * tx + f_sgn * (0.5 * thick + 0.015) * nx,
+                    oy + (0.5 * door_w + 0.24) * ty + f_sgn * (0.5 * thick + 0.015) * ny, z0 + 1.68, 0.22, 0.02, 0.12, rot_z=rot_z)
+        # Open wooden door leaf with brass handle (swung 82 deg into room so corridor & doorway are 100% clear!)
+        if open_doors:
+            leaf_w = door_w - 0.10
+            hx = ox - 0.45 * door_w * tx
+            hy = oy - 0.45 * door_w * ty
+            ang = rot_z + math.radians(82.0)
+            lx = hx + 0.5 * leaf_w * math.cos(ang)
+            ly = hy + 0.5 * leaf_w * math.sin(ang)
+            add_box("wood_warm", lx, ly, z0 + 0.5 * (door_h - 0.04), leaf_w, 0.045, door_h - 0.04, rot_z=ang)
+            add_box("frame_gold", hx + 0.85 * leaf_w * math.cos(ang), hy + 0.85 * leaf_w * math.sin(ang), z0 + 1.02, 0.04, 0.12, 0.04, rot_z=ang)
+        cur = u_b
+    if L > cur + 0.02:
+        uc = 0.5 * (cur + L)
+        add_box("interior_wall", p0[0] + uc * tx, p0[1] + uc * ty, 0.5 * (z0 + z1), L - cur, thick, z1 - z0, rot_z=rot_z)
+
+    # Skirting dark marble baseboard + washable pearl wainscot band along non-door segments!
+    cur = 0.0
+    for du in list(doors) + [L + door_w]:
+        u_a = min(L, max(cur, du - 0.5 * door_w - 0.06))
+        if u_a > cur + 0.12:
+            uc = 0.5 * (cur + u_a)
+            seg_w = u_a - cur
+            for f_sgn in (-1.0, +1.0):
+                wx = p0[0] + uc * tx + f_sgn * (0.5 * thick + 0.008) * nx
+                wy = p0[1] + uc * ty + f_sgn * (0.5 * thick + 0.008) * ny
+                add_box("skirting_dark", wx, wy, z0 + 0.06, seg_w, 0.016, 0.12, rot_z=rot_z)
+                add_box("wainscot_pearl", wx, wy, z0 + 0.72, seg_w, 0.012, 1.20, rot_z=rot_z)
+                add_box("wood_warm", wx, wy, z0 + 1.33, seg_w, 0.022, 0.03, rot_z=rot_z)
+        cur = du + 0.5 * door_w + 0.06
+
+
+def add_stair_flight(x0, y0, z0, x1, y1, z1, width=1.65, n_steps=18):
+    """Walkable staircase flight from (x0,y0,z0) to (x1,y1,z1) with handrail!"""
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    tx, ty = dx / L, dy / L
+    nx, ny = dy / L, -dx / L
+    rot_z = math.atan2(ty, tx)
+    step_l = L / n_steps
+    step_h = (z1 - z0) / n_steps
+    for i in range(n_steps):
+        uc = (i + 0.5) * step_l
+        zc = z0 + (i + 0.5) * step_h
+        add_box("trani_stone", x0 + uc * tx, y0 + uc * ty, zc, step_l + 0.03, width, step_h, rot_z=rot_z)
+    # Stringer & safety balustrade on both sides
+    for sgn in (-0.5 * width + 0.04, +0.5 * width - 0.04):
+        p_a = (x0 + sgn * nx, y0 + sgn * ny, z0 + 0.92)
+        p_b = (x1 + sgn * nx, y1 + sgn * ny, z1 + 0.92)
+        add_rod("frame_gold", p_a, p_b, radius=0.028)
+        for pi in (0.05, 0.5, 0.95):
+            px_p = x0 + pi * dx + sgn * nx
+            py_p = y0 + pi * dy + sgn * ny
+            pz_p = z0 + pi * (z1 - z0)
+            add_box("fence_black", px_p, py_p, pz_p + 0.46, 0.04, 0.04, 0.92)
+
+
+def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
+    """Generic realistic classroom or computer lab furniture inside room bounds."""
+    cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+    rx, ry = abs(x1 - x0), abs(y1 - y0)
+    # Ceiling LED panel lights
+    for lx in (cx - 0.22 * rx, cx + 0.22 * rx):
+        for ly in (cy - 0.22 * ry, cy + 0.22 * ry):
+            add_box("sign_white", lx, ly, z_floor + 4.05, 1.15, 0.32, 0.04)
+
+    if is_lab:
+        # Round blue computer tables (honoring verified photo CAS-0062!)
+        add_cyl_z("pv_frame",  cx, cy, z_floor, z_floor + 0.72, 0.35, segs=14)
+        add_cyl_z("desk_blue", cx, cy, z_floor + 0.72, z_floor + 0.77, 1.85, segs=22)
+        for k in range(8):
+            ang = 2.0 * math.pi * k / 8.0
+            # Laptop + blue chair around table
+            lx, ly = cx + 1.25 * math.cos(ang), cy + 1.25 * math.sin(ang)
+            add_box("fence_black", lx, ly, z_floor + 0.79, 0.36, 0.26, 0.02, rot_z=ang)
+            add_box("fence_black", lx + 0.11 * math.cos(ang), ly + 0.11 * math.sin(ang), z_floor + 0.92, 0.02, 0.36, 0.24, rot_z=ang)
+            chx, chy = cx + 2.25 * math.cos(ang), cy + 2.25 * math.sin(ang)
+            add_box("desk_blue", chx, chy, z_floor + 0.44, 0.44, 0.44, 0.05, rot_z=ang)
+            add_box("desk_blue", chx + 0.20 * math.cos(ang), chy + 0.20 * math.sin(ang), z_floor + 0.68, 0.05, 0.44, 0.44, rot_z=ang)
+        return
+
+    # Standard Classroom: Slate blackboard + Teacher desk + 3x4 grid of student desks & chairs
+    if orientation in ("N", "S"):
+        # Blackboard on East/West partition wall (x0 + 0.12)
+        add_box("wood_warm",   x0 + 0.08, cy, z_floor + 1.65, 0.05, 2.85, 1.25)
+        add_box("board_slate", x0 + 0.11, cy, z_floor + 1.65, 0.04, 2.72, 1.12)
+        # Teacher desk
+        add_box("wood_warm",   x0 + 1.35, cy + 0.9, z_floor + 0.74, 0.75, 1.45, 0.05)
+        add_box("fence_black", x0 + 1.35, cy + 0.9, z_floor + 0.37, 0.68, 1.35, 0.70)
+        # Student desks facing -X (toward blackboard)
+        for r in range(3):
+            dx = x0 + 2.85 + r * 1.55
+            if dx > x1 - 0.8:
+                break
+            for c in range(3):
+                dy = y0 + 1.45 + c * ((ry - 2.9) / 2.0)
+                add_box("wood_warm",   dx, dy, z_floor + 0.72, 0.62, 1.15, 0.04)
+                add_box("fence_black", dx, dy - 0.50, z_floor + 0.36, 0.52, 0.04, 0.70)
+                add_box("fence_black", dx, dy + 0.50, z_floor + 0.36, 0.52, 0.04, 0.70)
+                add_box("wood_warm",   dx + 0.48, dy, z_floor + 0.43, 0.40, 0.42, 0.04)
+                add_box("wood_warm",   dx + 0.66, dy, z_floor + 0.66, 0.04, 0.42, 0.42)
+    else:
+        # Wing rooms along East/West streets: blackboard on Y=y0+0.10 wall, desks facing -Y
+        add_box("wood_warm",   cx, y0 + 0.08, z_floor + 1.65, 2.85, 0.05, 1.25)
+        add_box("board_slate", cx, y0 + 0.11, z_floor + 1.65, 2.72, 0.04, 1.12)
+        add_box("wood_warm",   cx - 0.9, y0 + 1.35, z_floor + 0.74, 1.45, 0.75, 0.05)
+        for r in range(4):
+            dy = y0 + 2.85 + r * 1.65
+            if dy > y1 - 0.8:
+                break
+            for c in range(3):
+                dx = x0 + 1.35 + c * ((rx - 2.7) / 2.0)
+                add_box("wood_warm",   dx, dy, z_floor + 0.72, 1.05, 0.60, 0.04)
+                add_box("fence_black", dx - 0.46, dy, z_floor + 0.36, 0.04, 0.50, 0.70)
+                add_box("fence_black", dx + 0.46, dy, z_floor + 0.36, 0.04, 0.50, 0.70)
+                add_box("wood_warm",   dx, dy + 0.48, z_floor + 0.43, 0.42, 0.40, 0.04)
+                add_box("wood_warm",   dx, dy + 0.66, z_floor + 0.66, 0.42, 0.04, 0.42)
+
+
+# --- Build Grand Atrium, Twin Monumental Staircases & Walkable C-Ring Corridors on BOTH Floors! ---
+# Grand Atrium Columns, Marble Floor Runner, Trophy Cabinet, Wall Clock & Reception Booth on Ground Floor (Z = 1.16m)
+for ax in (-5.6, +5.6):
+    for ay in (-27.2, -23.0):
+        add_box("trani_stone",   ax, ay, 0.5 * (Z_GF + Z_CEIL), 0.62, 0.62, Z_CEIL - Z_GF)
+        add_box("skirting_dark", ax, ay, Z_GF + 0.08, 0.68, 0.68, 0.16)
+# Decorative marble border inlay in Atrium floor leading from entrance to Exedra Auditorium
+add_box_mm("skirting_dark", -2.20, -30.2, Z_GF, -2.02, -21.6, Z_GF + 0.008)
+add_box_mm("skirting_dark", +2.02, -30.2, Z_GF, +2.20, -21.6, Z_GF + 0.008)
+# Reception desk on right side + Wooden Trophy/Book Vitrine placed cleanly on West Atrium wall (X=-6.8, out of camera path!)
+add_box("wood_warm",  +4.2, -28.8, Z_GF + 0.55, 2.2, 0.85, 1.10)
+add_box("glass_clear",+4.2, -28.4, Z_GF + 1.45, 2.1, 0.04, 0.75)
+add_box("wood_warm",  -6.8, -29.8, Z_GF + 1.10, 2.0, 0.42, 2.20)
+add_box("glass_clear",-6.8, -29.56,Z_GF + 1.25, 1.8, 0.02, 1.65)
+# Institutional Wall Clock & Green Exit Sign above Exedra ceremonial doorway
+add_cyl_z("fence_black", 0.0, -21.62, Z_GF + 3.45, Z_GF + 3.50, 0.24, segs=16)
+add_box("flag_green", 0.0, -21.62, Z_GF + 3.05, 0.38, 0.04, 0.16)
+
+# First-Floor Gallery Safety Balustrades around Atrium Stairwell Openings
+for sgn in (-1.0, +1.0):
+    add_rod("frame_gold", (sgn * 7.85, -29.6, Z_F1 + 0.95), (sgn * 7.85, -23.0, Z_F1 + 0.95), radius=0.028)
+    for by_p in (-29.4, -27.2, -25.0, -23.1):
+        add_box("fence_black", sgn * 7.85, by_p, Z_F1 + 0.48, 0.04, 0.04, 0.95)
+
+# Twin Monumental Staircases in Atrium (X = -9.8 and X = +9.8, rising from Y=-29.2 Z=1.16m to Y=-23.0 Z=5.56m!)
+add_stair_flight(-9.8, -29.2, Z_GF, -9.8, -23.0, Z_F1, width=2.10, n_steps=22)
+add_stair_flight(+9.8, -29.2, Z_GF, +9.8, -23.0, Z_F1, width=2.10, n_steps=22)
+
+# Secondary South-End Staircases in West Wing (X=-33.8) and East Wing (X=+33.8)
+add_stair_flight(-33.8, +24.2, Z_GF, -33.8, +29.2, Z_F1, width=1.80, n_steps=20)
+add_stair_flight(+33.8, +24.2, Z_GF, +33.8, +29.2, Z_F1, width=1.80, n_steps=20)
+
+# --- Semicircular Exedra Auditorium (Ground Floor) & Aula Magna (First Floor) ---
+for z_fl in (Z_GF, Z_F1):
+    # Partition separating Atrium/Gallery from Exedra Hall with wide open ceremonial double doorway!
+    add_doorway_wall((-6.0, -21.5), (+6.0, -21.5), z_fl, z_fl + 4.18, door_positions=[6.0], door_w=2.60, door_h=2.85)
+    # Semicircular wooden stage in Exedra apse + curved rows of seats!
+    st_poly = [(EX_CX + 4.8 * math.cos(math.pi * i / 20), EX_CY + 1.2 + 4.2 * math.sin(math.pi * i / 20)) for i in range(21)]
+    add_prism_xy("floor_parquet", st_poly, z_fl, z_fl + 0.36)
+    add_box("wood_warm", 0.0, -14.2, z_fl + 0.92, 1.85, 0.65, 0.78)
+    for row_i in range(4):
+        ry_s = -20.2 + row_i * 1.15
+        for sx_s in (-3.6, -2.4, -1.2, +1.2, +2.4, +3.6):
+            add_box("cornice_red", sx_s, ry_s, z_fl + 0.44, 0.52, 0.48, 0.08)
+            add_box("cornice_red", sx_s, ry_s - 0.22, z_fl + 0.70, 0.52, 0.08, 0.48)
+
+# --- Walkable C-Ring Corridors & ~26 Surrounding Classrooms / Labs on BOTH Ground & First Floor ---
+for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
+    z_top_w = Z_F1 - 0.22 if fl_idx == 0 else Z_CEIL
+    # Corridor ceiling lights + floor border runners + radiators, noticeboards, lockers & fire extinguishers!
+    for lx in (-16.0, -22.0, -28.0, +16.0, +22.0, +28.0):
+        add_box("sign_white", lx, -19.2, z_top_w - 0.04, 1.10, 0.28, 0.04)
+    for ly in range(-14, 30, 6):
+        add_box("sign_white", -30.2, float(ly), z_top_w - 0.04, 0.28, 1.10, 0.04)
+        add_box("sign_white", +30.2, float(ly), z_top_w - 0.04, 0.28, 1.10, 0.04)
+    # Terrazzo corridor border strips + courtyard-wall skirting & radiators under corridor windows!
+    for sgn in (-1.0, +1.0):
+        add_box_mm("skirting_dark", sgn * 31.35, -17.8, z_fl, sgn * 31.47, +29.0, z_fl + 0.006)
+        add_box_mm("skirting_dark", sgn * 28.98, -17.8, z_fl, sgn * 29.10, +29.0, z_fl + 0.006)
+        add_box_mm("skirting_dark", sgn * 28.82, -17.4, z_fl, sgn * 28.86, +33.5, z_fl + 0.12)
+        # White finned wall radiators below courtyard windows + Cork Noticeboards & Red Fire Extinguishers
+        for ry_rad in (-13.0, -4.4, +4.2, +12.8, +21.4):
+            add_box("sign_white", sgn * 28.92, ry_rad, z_fl + 0.48, 0.12, 1.25, 0.68)
+        for nb_y in (-10.8, -1.0, +9.0, +19.0):
+            add_box("wood_warm",  sgn * 31.52, nb_y - 1.5, z_fl + 1.58, 0.04, 1.35, 0.88)
+            add_box("sign_white", sgn * 31.50, nb_y - 1.7, z_fl + 1.62, 0.05, 0.36, 0.48)
+            add_box("plaque_yellow", sgn * 31.50, nb_y - 1.2, z_fl + 1.55, 0.05, 0.34, 0.42)
+        for fe_y in (-18.2, +1.5, +21.5):
+            add_cyl_z("flag_red", sgn * 31.46, fe_y, z_fl + 0.85, z_fl + 1.38, 0.085, segs=10)
+            add_box("flag_red",   sgn * 31.54, fe_y, z_fl + 1.58, 0.02, 0.22, 0.22)
+            add_box("flag_green", sgn * 30.20, fe_y, z_top_w - 0.22, 0.36, 0.04, 0.16)
+
+    # 1. North-West Wing: 2 large rooms (X: -39.0..-26.2 and -26.2..-13.4, Y: -29.6..-20.65)
+    add_doorway_wall((-31.65, -20.65), (-13.4, -20.65), z_fl, z_top_w, door_positions=[4.5, 13.5])
+    add_doorway_wall((-26.2, -29.6),   (-26.2, -20.65), z_fl, z_top_w)
+    add_doorway_wall((-39.0, -20.65),  (-31.65, -20.65), z_fl, z_top_w, door_positions=[3.6])
+    furnish_classroom(-38.6, -29.2, -26.5, -21.0, z_fl, orientation="N", is_lab=(fl_idx == 1))
+    furnish_classroom(-25.9, -29.2, -13.8, -21.0, z_fl, orientation="N")
+
+    # 2. North-East Wing: 2 large rooms (X: +13.4..+26.2 and +26.2..+39.0, Y: -29.6..-20.65)
+    add_doorway_wall((+13.4, -20.65), (+31.65, -20.65), z_fl, z_top_w, door_positions=[4.8, 13.8])
+    add_doorway_wall((+26.2, -29.6),  (+26.2, -20.65),  z_fl, z_top_w)
+    add_doorway_wall((+31.65, -20.65),(+39.0, -20.65),  z_fl, z_top_w, door_positions=[3.6])
+    furnish_classroom(+13.8, -29.2, +25.9, -21.0, z_fl, orientation="N")
+    furnish_classroom(+26.5, -29.2, +38.6, -21.0, z_fl, orientation="N", is_lab=(fl_idx == 0))
+
+    # 3. West Wing (Via Alfredo Casardi): 5 rooms along X in [-39.0, -31.65], Y in [-20.65, +29.0]
+    w_room_ys = [-20.65, -10.8, -1.0, +9.0, +19.0, +29.0]
+    w_doors = [0.5 * (w_room_ys[i] + w_room_ys[i + 1]) - (-20.65) for i in range(len(w_room_ys) - 1)]
+    # Leave entrance lobby bay open at Ground Floor where Via Casardi ramp door enters (~Y=+14.8)!
+    if fl_idx == 0:
+        add_doorway_wall((-31.65, -20.65), (-31.65, +11.8), z_fl, z_top_w, door_positions=[5.0, 14.8, 24.8])
+        add_doorway_wall((-31.65, +17.8),  (-31.65, +29.0), z_fl, z_top_w, door_positions=[5.6])
+    else:
+        add_doorway_wall((-31.65, -20.65), (-31.65, +29.0), z_fl, z_top_w, door_positions=w_doors)
+
+    for i in range(len(w_room_ys) - 1):
+        ya, yb = w_room_ys[i], w_room_ys[i + 1]
+        if i > 0:
+            add_doorway_wall((-39.0, ya), (-31.65, ya), z_fl, z_top_w)
+        if not (fl_idx == 0 and i == 3):  # keep side-entrance vestibule clear!
+            furnish_classroom(-38.6, ya + 0.4, -32.0, yb - 0.4, z_fl, orientation="W")
+
+    # 4. East Wing (Via Ruggiero Vitrani): 5 rooms along X in [+31.65, +39.0], Y in [-20.65, +29.0]
+    if fl_idx == 0:
+        add_doorway_wall((+31.65, -20.65), (+31.65, +18.0), z_fl, z_top_w, door_positions=[5.0, 14.8, 24.8, 34.0])
+        add_doorway_wall((+31.65, +23.5),  (+31.65, +29.0), z_fl, z_top_w, door_positions=[2.8])
+    else:
+        add_doorway_wall((+31.65, -20.65), (+31.65, +29.0), z_fl, z_top_w, door_positions=w_doors)
+
+    for i in range(len(w_room_ys) - 1):
+        ya, yb = w_room_ys[i], w_room_ys[i + 1]
+        if i > 0:
+            add_doorway_wall((+31.65, ya), (+39.0, ya), z_fl, z_top_w)
+        if not (fl_idx == 0 and i == 4):  # keep Via Vitrani entrance vestibule clear!
+            furnish_classroom(+32.0, ya + 0.4, +38.6, yb - 0.4, z_fl, orientation="E")
+
+# --- South Block Walkable Interiors: Double-Height Indoor Gym + Upper Classrooms! ---
+add_box_mm("floor_terrazzo", -22.1, +20.9, 0.95, +22.1, +32.8, Z_GF)
+add_box_mm("floor_parquet",  -11.1, +15.4, 0.95, +11.1, +24.2, Z_GF + 0.03)
+# Indoor Gym wall-bars (spalliere svedesi) & markings
+for spx in range(-9, 10, 3):
+    add_box("wood_warm", float(spx), +24.05, Z_GF + 1.35, 1.10, 0.12, 2.50)
+# South Block Upper Walkable Floors (Z=5.10m & Z=8.95m) over main body Y in [+24.5, +32.8]
+for zs_fl in (5.10, 8.95):
+    add_box_mm("floor_terrazzo", -22.1, +24.5, zs_fl - 0.20, +22.1, +32.8, zs_fl)
+    add_doorway_wall((-22.0, +27.2), (+22.0, +27.2), zs_fl, zs_fl + 3.65, door_positions=[5.5, 16.5, 27.5, 38.5])
+    for rx_div in (-11.0, 0.0, +11.0):
+        add_doorway_wall((rx_div, +27.2), (rx_div, +32.8), zs_fl, zs_fl + 3.65)
+
+
+# ---------------------------------------------------------------------------
+# 6. COURTYARD REGULATION BASKETBALL & VOLLEYBALL COURTS + URBAN SURROUNDINGS
+# ---------------------------------------------------------------------------
+add_box_mm("asphalt",      -78.0, -70.0, -0.28, +78.0, +68.0, -0.08)
+add_box_mm("paving_light", -47.5, -41.5, -0.08, +47.5, +38.8,  0.00)
+add_box_mm("paving_light", -28.4, -17.4,  0.00, +28.4, +20.5,  0.03)
+
+# Crosswalk zebra stripes at the 4 street intersections (verified in SAT_08/09/10 & OSM!)
+for cw_x, cw_y, horiz in [(-43.0, -43.5, False), (+43.0, -43.5, False), (-49.5, -36.0, True), (+49.5, +41.5, True)]:
+    for st in range(6):
+        if horiz:
+            add_box("court_line", cw_x, cw_y + (st - 2.5) * 0.95, -0.07, 3.6, 0.45, 0.015)
+        else:
+            add_box("court_line", cw_x + (st - 2.5) * 0.95, cw_y, -0.07, 0.45, 3.6, 0.015)
+
+# --- Regulation FIP Basketball Court (West side, SAT_04!) ---
+c1x, c1y = -13.2, +2.4
+cw1, ch1 = 22.0, 12.2
+add_box("court_red",   c1x, c1y, 0.04, cw1 + 3.0, ch1 + 2.8, 0.02)
+add_box("court_green", c1x, c1y, 0.055, cw1, ch1, 0.02)
+
+# Boundary, half-court, center circle, 3-second keys, free-throw circles & 3-point arcs!
+for dy in (-0.5 * ch1, +0.5 * ch1):
+    add_box("court_line", c1x, c1y + dy, 0.07, cw1, 0.09, 0.01)
+for dx in (-0.5 * cw1, 0.0, +0.5 * cw1):
+    add_box("court_line", c1x + dx, c1y, 0.07, 0.09, ch1, 0.01)
+for i in range(28):
+    a0, a1 = 2 * math.pi * i / 28, 2 * math.pi * (i + 1) / 28
+    add_rod("court_line", (c1x + 1.8 * math.cos(a0), c1y + 1.8 * math.sin(a0), 0.07),
+            (c1x + 1.8 * math.cos(a1), c1y + 1.8 * math.sin(a1), 0.07), radius=0.04)
+
+for sgn in (-1.0, +1.0):
+    bx_base = c1x + sgn * (0.5 * cw1)
+    bx_ft = bx_base - sgn * 4.60
+    # 3-second key lines
+    for ky in (-1.80, +1.80):
+        add_box("court_line", 0.5 * (bx_base + bx_ft), c1y + ky, 0.07, 4.60, 0.08, 0.01)
+    add_box("court_line", bx_ft, c1y, 0.07, 0.08, 3.60, 0.01)
+    # Free-throw semicircle
+    for i in range(14):
+        a0 = -0.5 * math.pi + math.pi * i / 14
+        a1 = -0.5 * math.pi + math.pi * (i + 1) / 14
+        add_rod("court_line",
+                (bx_ft - sgn * 1.8 * math.cos(a0), c1y + 1.8 * math.sin(a0), 0.07),
+                (bx_ft - sgn * 1.8 * math.cos(a1), c1y + 1.8 * math.sin(a1), 0.07), radius=0.035)
+    # 3-point arc (radius 5.25m scaled cleanly within court width)
+    hoop_x = bx_base - sgn * 1.20
+    for i in range(20):
+        a0 = -0.44 * math.pi + 0.88 * math.pi * i / 20
+        a1 = -0.44 * math.pi + 0.88 * math.pi * (i + 1) / 20
+        add_rod("court_line",
+                (hoop_x - sgn * 5.1 * math.cos(a0), c1y + 5.1 * math.sin(a0), 0.07),
+                (hoop_x - sgn * 5.1 * math.cos(a1), c1y + 5.1 * math.sin(a1), 0.07), radius=0.035)
+
+    # REALISTIC GOOSENECK BASKETBALL HOOP ASSEMBLY (verified from shadow in SAT_04!)
+    pole_x = bx_base + sgn * 0.85
+    board_x = bx_base - sgn * 0.95
+    rim_x = board_x - sgn * 0.32
+    # Heavy square steel base & upright post + inclined overhang arm + diagonal struts
+    add_box("fence_black", pole_x, c1y, 0.12, 0.38, 0.38, 0.16)
+    add_rod("fence_black", (pole_x, c1y, 0.15), (pole_x, c1y, 3.25), radius=0.085, segs=12)
+    add_rod("fence_black", (pole_x, c1y, 3.18), (board_x + sgn * 0.06, c1y, 3.35), radius=0.075, segs=12)
+    for sy_s in (-0.42, +0.42):
+        add_rod("fence_black", (pole_x, c1y, 2.55), (board_x + sgn * 0.06, c1y + sy_s, 3.15), radius=0.028)
+        add_rod("fence_black", (pole_x, c1y, 3.22), (board_x + sgn * 0.06, c1y + sy_s, 3.65), radius=0.025)
+    # Regulation Backboard (1.80m x 1.05m) with metal frame, white/tempered panel, blue FIP bottom padding & red shooter's square!
+    add_box("pv_frame",    board_x + sgn * 0.02, c1y, 3.38, 0.05, 1.84, 1.09)
+    add_box("sign_white",  board_x,              c1y, 3.38, 0.04, 1.76, 1.01)
+    add_box("desk_blue",   board_x,              c1y, 2.83, 0.09, 1.84, 0.06)
+    add_cyl_z("desk_blue", pole_x,               c1y, 0.16, 1.95, 0.115, segs=12)
+    # Red outer border & inner shooter's square (0.59m x 0.45m above rim!)
+    for ry_b in (-0.86, +0.86):
+        add_box("flag_red", board_x - sgn * 0.022, c1y + ry_b, 3.38, 0.01, 0.04, 1.00)
+    for rz_b in (2.90, 3.86):
+        add_box("flag_red", board_x - sgn * 0.022, c1y, rz_b, 0.01, 1.76, 0.04)
+    for ry_sq in (-0.29, +0.29):
+        add_box("flag_red", board_x - sgn * 0.024, c1y + ry_sq, 3.30, 0.01, 0.035, 0.45)
+    for rz_sq in (3.08, 3.52):
+        add_box("flag_red", board_x - sgn * 0.024, c1y, rz_sq, 0.01, 0.61, 0.035)
+    # Orange Mounting Bracket + 45cm Circular Rim at Z=3.05m + Tapered 12-Cord White Net!
+    add_box("hoop_orange", board_x - sgn * 0.07, c1y, 3.03, 0.12, 0.16, 0.08)
+    n_rim = 20
+    for ri in range(n_rim):
+        a0, a1 = 2 * math.pi * ri / n_rim, 2 * math.pi * (ri + 1) / n_rim
+        p_r0 = (rim_x + 0.225 * math.cos(a0), c1y + 0.225 * math.sin(a0), 3.05)
+        p_r1 = (rim_x + 0.225 * math.cos(a1), c1y + 0.225 * math.sin(a1), 3.05)
+        add_rod("hoop_orange", p_r0, p_r1, radius=0.014, segs=6)
+        if ri % 2 == 0:
+            p_nb = (rim_x + 0.13 * math.cos(a0 + 0.25), c1y + 0.13 * math.sin(a0 + 0.25), 2.62)
+            add_rod("sign_white", p_r0, p_nb, radius=0.006, segs=5)
+            add_rod("sign_white", p_r1, p_nb, radius=0.006, segs=5)
+
+# --- Regulation Volleyball Court (East side, North-South, SAT_04!) ---
+c2x, c2y = +17.6, +1.5
+add_box("court_red",   c2x, c2y, 0.04, 14.8, 22.8, 0.02)
+add_box("court_green", c2x, c2y, 0.055, 11.4, 19.6, 0.02)
+for dx in (-5.7, +5.7):
+    add_box("court_line", c2x + dx, c2y, 0.07, 0.08, 19.6, 0.01)
+for dy in (-9.8, -3.0, 0.0, +3.0, +9.8):
+    add_box("court_line", c2x, c2y + dy, 0.07, 11.4, 0.08, 0.01)
+for dx in (-6.15, +6.15):
+    add_rod("fence_black", (c2x + dx, c2y, 0.05), (c2x + dx, c2y, 2.48), radius=0.055, segs=10)
+# Detailed mesh net with top/bottom white tape
+add_box("sign_white", c2x, c2y, 2.43, 12.2, 0.03, 0.07)
+add_box("sign_white", c2x, c2y, 1.45, 12.2, 0.025, 0.04)
+for vx_i in range(25):
+    vx = c2x - 6.0 + vx_i * 0.50
+    add_rod("fence_black", (vx, c2y, 1.45), (vx, c2y, 2.43), radius=0.005, segs=4)
+for vz in (1.65, 1.85, 2.05, 2.25):
+    add_rod("fence_black", (c2x - 6.0, c2y, vz), (c2x + 6.0, c2y, vz), radius=0.005, segs=4)
+
+
+# ---------------------------------------------------------------------------
+# 7. SURROUNDING MEDITERRANEAN TREES, PALM, PLANTERS, FENCES & STREETLAMPS
+# ---------------------------------------------------------------------------
+def add_umbrella_pine(x, y, height=10.8, crown_r=4.2, lean_x=0.4, lean_y=-0.3):
+    """Realistic Mediterranean Pinus pinea (Stone Pine) with high umbrella canopy so facades remain visible!"""
+    top_trunk = (x + lean_x, y + lean_y, height * 0.66)
+    mid_trunk = (x + 0.45 * lean_x, y + 0.45 * lean_y, height * 0.34)
+    add_rod("tree_bark", (x, y, 0.15), mid_trunk, radius=0.28, segs=10)
+    add_rod("tree_bark", mid_trunk, top_trunk, radius=0.21, segs=10)
+    # Spreading main boughs + layered umbrella foliage cushions
+    bough_offsets = [(-0.55, -0.35, 0.88), (+0.58, -0.30, 0.90), (-0.30, +0.55, 0.92), (+0.45, +0.48, 0.89), (0.0, 0.0, 0.97)]
+    for bx_o, by_o, hz in bough_offsets:
+        end_p = (top_trunk[0] + bx_o * crown_r, top_trunk[1] + by_o * crown_r, height * hz)
+        add_rod("tree_bark", top_trunk, end_p, radius=0.09, segs=7)
+        add_icosphere("pine_foliage", end_p[0], end_p[1], end_p[2] + 0.25, crown_r * 0.56, crown_r * 0.52, height * 0.13, subdivisions=2)
+
+
+def add_palm_tree(x, y, height=9.4):
+    """Tall slender palm tree observed in NE garden on Via Ruggiero Vitrani (crop_D)!"""
+    for s in range(18):
+        z0 = 0.15 + s * ((height - 0.8) / 18.0)
+        add_cyl_z("tree_bark", x + 0.02 * math.sin(s * 0.3), y, z0, z0 + 0.42, 0.22 - s * 0.004, segs=10)
+    top_z = height - 0.55
+    for k in range(10):
+        ang = 2 * math.pi * k / 10.0
+        for seg in range(4):
+            r0 = 0.2 + seg * 0.58
+            r1 = 0.2 + (seg + 1) * 0.58
+            za = top_z + 0.35 - 0.14 * (seg ** 1.6)
+            zb = top_z + 0.35 - 0.14 * ((seg + 1) ** 1.6)
+            add_rod("pine_foliage",
+                    (x + r0 * math.cos(ang), y + r0 * math.sin(ang), za),
+                    (x + r1 * math.cos(ang), y + r1 * math.sin(ang), zb), radius=0.14 - seg * 0.025, segs=5)
+
+
+def add_streetlamp(x, y, rot_z=0.0):
+    add_cyl_z("fence_black", x, y, 0.0, 6.8, 0.07, segs=8)
+    dx, dy = math.cos(rot_z), math.sin(rot_z)
+    add_rod("fence_black", (x, y, 6.75), (x + 1.35 * dx, y + 1.35 * dy, 7.15), radius=0.045, segs=6)
+    add_box("pv_frame", x + 1.45 * dx, y + 1.45 * dy, 7.14, 0.52, 0.24, 0.10, rot_z=rot_z)
+
+
+# Front Piazzale Planters, Clipped Hedges, Benches & High Umbrella Pines (leaving central Pronaos clear!)
 planters_north = [
     (-39.0, -39.2, -27.5, -33.0),
-    (-24.8, -39.2, -13.8, -33.2),
-    (+13.8, -39.2, +25.5, -33.2),
+    (-24.8, -39.2, -14.2, -33.2),
+    (+14.2, -39.2, +25.5, -33.2),
     (+28.0, -39.2, +39.0, -33.0),
 ]
 for x0, y0, x1, y1 in planters_north:
-    # Stone curb + lawn + trimmed perimeter hedge
-    add_box_minmax("trani_stone", x0, y0, 0.0, x1, y1, 0.24)
-    add_box_minmax("hedge_green", x0 + 0.25, y0 + 0.25, 0.24, x1 - 0.25, y1 - 0.25, 0.32)
-    # Low clipped boxwood hedge border (kept realistic height 0.75m so facade is 100% unobstructed!)
-    hw = 0.55
-    add_box_minmax("hedge_green", x0 + 0.2, y0 + 0.2, 0.24, x1 - 0.2, y0 + 0.2 + hw, 0.78)
-    add_box_minmax("hedge_green", x0 + 0.2, y1 - 0.2 - hw, 0.24, x1 - 0.2, y1 - 0.2, 0.78)
-    add_box_minmax("hedge_green", x0 + 0.2, y0 + 0.21 + hw, 0.24, x0 + 0.2 + hw, y1 - 0.21 - hw, 0.78)
-    add_box_minmax("hedge_green", x1 - 0.2 - hw, y0 + 0.21 + hw, 0.24, x1 - 0.2, y1 - 0.21 - hw, 0.78)
+    add_box_mm("trani_stone", x0, y0, 0.0, x1, y1, 0.24)
+    add_box_mm("hedge_green", x0 + 0.22, y0 + 0.22, 0.24, x1 - 0.22, y1 - 0.22, 0.32)
+    hw = 0.52
+    add_box_mm("hedge_green", x0 + 0.2, y0 + 0.2, 0.24, x1 - 0.2, y0 + 0.2 + hw, 0.78)
+    add_box_mm("hedge_green", x0 + 0.2, y1 - 0.2 - hw, 0.24, x1 - 0.2, y1 - 0.2, 0.78)
+    add_box_mm("hedge_green", x0 + 0.2, y0 + 0.22 + hw, 0.24, x0 + 0.2 + hw, y1 - 0.22 - hw, 0.78)
+    add_box_mm("hedge_green", x1 - 0.2 - hw, y0 + 0.22 + hw, 0.24, x1 - 0.2, y1 - 0.22 - hw, 0.78)
 
-# Park benches on the front piazzale (observed in test_lookmap.png & ALA_03!)
+# Umbrella pines in outer planters & along Via Alfredo Casardi (SAT_03 & SAT_07!)
+for px, py, ph, pr in [
+    (-34.0, -36.2, 11.4, 4.3), (-19.5, -36.2, 11.0, 3.9),
+    (+19.8, -36.2, 11.2, 4.0), (+33.8, -36.2, 11.5, 4.3),
+    (-43.2, -20.0, 10.6, 3.8), (-43.2,  +1.5, 10.8, 3.9), (-43.2, +26.5, 10.5, 3.7),
+    (+42.6,  +6.0, 10.4, 3.6),
+]:
+    add_umbrella_pine(px, py, height=ph, crown_r=pr)
+
+# Characteristic NE Palm Tree + Institutional Blue Noticeboard at Via d'Aragona / Via Vitrani corner (crop_D!)
+add_palm_tree(+42.4, -22.5, height=9.6)
+add_box("fence_black", +45.4, -29.0, 0.95, 0.08, 0.08, 1.90)
+add_box("fence_black", +45.4, -27.2, 0.95, 0.08, 0.08, 1.90)
+add_box("desk_blue",   +45.45,-28.1, 1.45, 0.08, 1.95, 1.25)
+add_box("sign_white",  +45.49,-28.1, 1.40, 0.04, 1.75, 0.95)
+
+# Front Benches
 for bx in (-12.5, +12.5):
     add_box("wood_portal", bx, -35.8, 0.45, 1.85, 0.55, 0.08)
     add_box("wood_portal", bx, -35.55, 0.72, 1.85, 0.08, 0.45)
     for lx in (-0.75, +0.75):
         add_box("fence_black", bx + lx, -35.75, 0.24, 0.08, 0.50, 0.48)
 
-# --- West Side Planters along Via Alfredo Casardi ---
+# West Side Planters along Via Alfredo Casardi
 for y0, y1 in [(-27.0, -12.0), (-9.0, +10.0), (+22.5, +33.0)]:
-    add_box_minmax("trani_stone", -45.2, y0, 0.0, -41.2, y1, 0.22)
-    add_box_minmax("hedge_green", -44.9, y0 + 0.25, 0.22, -41.5, y1 - 0.25, 0.72)
+    add_box_mm("trani_stone", -45.2, y0, 0.0, -41.2, y1, 0.22)
+    add_box_mm("hedge_green", -44.9, y0 + 0.25, 0.22, -41.5, y1 - 0.25, 0.72)
 
-# --- East Side Garden Wall & Black Iron Fence along Via Ruggiero Vitrani (ALA_06..09) ---
-add_box_minmax("hedge_green", +40.2, -28.0, 0.0, +45.2, +33.5, 0.12)
-add_box_minmax("trani_stone", +45.3, -29.5, 0.0, +45.75, +34.5, 0.65)
+# East Side Garden Wall & Black Iron Fence along Via Ruggiero Vitrani
+add_box_mm("hedge_green", +39.8, -28.5, 0.0, +45.2, +33.5, 0.12)
+add_box_mm("trani_stone", +45.3, -29.5, 0.0, +45.75, +34.5, 0.65)
 add_box("fence_black", +45.52, +2.5, 1.95, 0.06, 64.0, 0.06)
 add_box("fence_black", +45.52, +2.5, 0.75, 0.06, 64.0, 0.05)
 for fy_i in range(128):
-    fy = -29.2 + fy_i * 0.50
-    add_box("fence_black", +45.52, fy, 1.35, 0.04, 0.04, 1.35)
+    add_box("fence_black", +45.52, -29.2 + fy_i * 0.50, 1.35, 0.035, 0.035, 1.35)
 
-# --- South Side Perimeter Stone Wall, Teal-Green Security Fence & Courtyard Gates (Via Liberta, SV_0556..0576) ---
-# Rustic stone wall + teal fence in front of South block & courtyard driveways
-add_box_minmax("rustic_base", -22.8, +35.6, 0.0, +22.8, +36.05, 1.15)
-add_box("fence_teal",  0.0,   +35.82, 2.75, 45.6, 0.06, 0.06)
-add_box("fence_teal",  0.0,   +35.82, 1.85, 45.6, 0.05, 0.05)
+# South Side Rustic Wall + Teal-Green Double-Post Security Fence WITH ANGLED OUTWARD SPIKES (crop_B!)
+add_box_mm("rustic_base", -22.8, +35.6, 0.0, +22.8, +36.05, 1.15)
+add_box("fence_teal", 0.0, +35.82, 2.75, 45.6, 0.06, 0.06)
+add_box("fence_teal", 0.0, +35.82, 1.85, 45.6, 0.05, 0.05)
 for fx_i in range(92):
     fx = -22.6 + fx_i * 0.495
     add_box("fence_teal", fx, +35.82, 1.98, 0.04, 0.04, 1.65)
+    # Outward-bent security spike at 45 deg!
+    add_rod("fence_teal", (fx, +35.82, 2.80), (fx, +36.18, 3.12), radius=0.018, segs=5)
 
-# Driveway gates connecting Via Liberta to Courtyard (West gate X: -28.4..-22.8 in SV_0576; East gate X: +22.8..+28.4 in SV_0556)
+# Driveway Gates on Via Liberta (West 3-leaf light green gate SV_0576; East black gate SV_0556)
 for gx0, gx1, gmat in [(-28.4, -22.8, "fence_teal"), (+22.8, +28.4, "fence_black")]:
-    gcx = 0.5 * (gx0 + gx1)
-    gw = gx1 - gx0
-    add_box(gmat, gcx, +34.2, 2.25, gw, 0.07, 0.07)
-    add_box(gmat, gcx, +34.2, 0.35, gw, 0.07, 0.55)
+    gcx, gw = 0.5 * (gx0 + gx1), gx1 - gx0
+    add_box(gmat, gcx, +34.2, 2.35, gw, 0.07, 0.07)
+    add_box(gmat, gcx, +34.2, 0.42, gw, 0.07, 0.68)
     for k in range(18):
-        add_box(gmat, gx0 + (k + 0.5) * (gw / 18), +34.2, 1.25, 0.04, 0.04, 2.05)
+        add_box(gmat, gx0 + (k + 0.5) * (gw / 18), +34.2, 1.35, 0.038, 0.038, 2.05)
+
+# Streetlamps around all 4 streets
+for lx in (-38.0, -16.0, +16.0, +38.0):
+    add_streetlamp(lx, -40.8, rot_z=math.radians(-90.0))
+    add_streetlamp(lx, +38.2, rot_z=math.radians(+90.0))
+for ly in (-22.0, +4.0, +28.0):
+    add_streetlamp(-46.8, ly, rot_z=math.radians(180.0))
+    add_streetlamp(+46.8, ly, rot_z=0.0)
 
 
 # ---------------------------------------------------------------------------
-# Finalize BMesh objects into Clean Blender Scene Hierarchy
+# 8. DETAILED URBAN SURROUNDINGS ALL AROUND (Bike Lanes, Parking, Cars, Bins & Neighboring Blocks!)
+# ---------------------------------------------------------------------------
+# Outer sidewalks across all 4 streets
+add_box_mm("paving_light", -78.0, -70.0, -0.08, +78.0, -54.5,  0.00)  # North outer sidewalk (Via d'Aragona)
+add_box_mm("paving_light", -78.0, +51.5, -0.08, +78.0, +68.0,  0.00)  # South outer sidewalk (Via Liberta)
+add_box_mm("paving_light", -78.0, -54.5, -0.08, -59.5, +51.5,  0.00)  # West outer sidewalk (Via Casardi)
+add_box_mm("paving_light", +58.5, -54.5, -0.08, +78.0, +51.5,  0.00)  # East outer sidewalk (Via Vitrani)
+
+# Red Asphalt Cycle Lanes along Via Ruggiero Vitrani (crop_D!) & Via Alfredo Casardi
+add_box_mm("bike_lane_red", +47.5, -41.0, -0.078, +49.3, +38.5, -0.068)
+add_box_mm("court_line",    +49.35,-41.0, -0.075, +49.47,+38.5, -0.065)
+add_box_mm("bike_lane_red", -49.3, -41.0, -0.078, -47.5, +38.5, -0.068)
+add_box_mm("court_line",    -49.47,-41.0, -0.075, -49.35,+38.5, -0.065)
+
+# Dashed Center Road Markings on all 4 surrounding avenues
+for dx_m in range(-52, 54, 7):
+    add_box("court_line", float(dx_m), -48.0, -0.072, 3.2, 0.14, 0.01)
+    add_box("court_line", float(dx_m), +45.2, -0.072, 3.2, 0.14, 0.01)
+for dy_m in range(-36, 38, 7):
+    add_box("court_line", -54.4, float(dy_m), -0.072, 0.14, 3.2, 0.01)
+    add_box("court_line", +53.8, float(dy_m), -0.072, 0.14, 3.2, 0.01)
+
+
+def add_parked_car(x, y, rot_z=0.0, body_mat="car_silver"):
+    """Clean, architectural-scale parked car (4.15m x 1.76m) observed in SAT_06 & SAT_07."""
+    add_box(body_mat,      x, y, 0.42, 4.15, 1.76, 0.58, rot_z=rot_z)
+    add_box(body_mat,      x - 0.18 * math.cos(rot_z), y - 0.18 * math.sin(rot_z), 0.96, 2.25, 1.54, 0.54, rot_z=rot_z)
+    add_box("glass_clear", x - 0.18 * math.cos(rot_z), y - 0.18 * math.sin(rot_z), 0.98, 2.30, 1.58, 0.42, rot_z=rot_z)
+    for wx_o in (-1.30, +1.30):
+        for wy_o in (-0.82, +0.82):
+            wx = x + wx_o * math.cos(rot_z) - wy_o * math.sin(rot_z)
+            wy = y + wx_o * math.sin(rot_z) + wy_o * math.cos(rot_z)
+            add_box("fence_black", wx, wy, 0.24, 0.62, 0.22, 0.48, rot_z=rot_z)
+
+
+# Perpendicular & Parallel Parking Bays + Cars along Via Liberta (SAT_06), Via Casardi (SAT_07) & Via d'Aragona (SAT_03)
+car_mats_cycle = ["sign_white", "car_silver", "car_blue", "fence_black", "flag_red"]
+for idx_p, px_s in enumerate(range(-24, 24, 3)):
+    add_box("court_line", float(px_s) - 1.45, +40.9, -0.072, 0.10, 4.2, 0.01)
+    if idx_p % 2 == 0:
+        add_parked_car(float(px_s), +40.9, rot_z=math.radians(90.0), body_mat=car_mats_cycle[idx_p % 5])
+
+for idx_w, py_w in enumerate(range(-30, 32, 7)):
+    add_box("court_line", -58.1, float(py_w) - 2.8, -0.072, 2.1, 0.10, 0.01)
+    if idx_w % 3 != 1:
+        add_parked_car(-58.2, float(py_w), rot_z=math.radians(90.0), body_mat=car_mats_cycle[(idx_w + 2) % 5])
+
+for idx_n, px_n in enumerate((-38.0, -29.0, +28.0, +37.0)):
+    add_parked_car(px_n, -53.0, rot_z=0.0, body_mat=car_mats_cycle[(idx_n + 1) % 5])
+
+# Recycling Bins & Yucca Palms in SE Courtyard/Garden Alley (verified in crop_D bottom-right!)
+for bin_i, bmat in enumerate(("desk_blue", "plaque_yellow", "fence_black")):
+    add_box(bmat, +27.4, +30.2 + bin_i * 1.15, 0.58, 0.78, 0.92, 1.10)
+add_palm_tree(+43.0, +24.5, height=5.8)
+add_palm_tree(+43.4, +28.2, height=4.9)
+
+# Surrounding Neighboring Urban Blocks of Barletta (verified in crop_D & OSM, positioned outside camera cones!):
+#   1) 2-Story Ochre-Yellow Neighboring School Building across Via Vitrani SE (visible in crop_D bottom-right!)
+add_box_mm("ctx_ochre",   +60.5,  +4.0, 0.0, +76.5, +46.0,  8.8)
+add_box_mm("trani_stone", +60.3,  +3.8, 8.8, +76.7, +46.2,  9.15)
+for cy_win in range(8, 44, 5):
+    for cz_win in (2.4, 6.0):
+        add_box("frame_dark", +60.45, float(cy_win), cz_win, 0.12, 1.85, 1.95)
+#   2) 5-Story Modern Cream Residential Apartment Block with Balconies across Via Vitrani NE (crop_D top-center!)
+add_box_mm("ctx_cream",   +60.5, -48.0, 0.0, +76.5, -10.0, 16.5)
+for bz_fl in (3.4, 6.6, 9.8, 13.0):
+    for by_bl in (-42.0, -30.0, -18.0):
+        add_box("trani_stone", +59.6, by_bl, bz_fl, 1.8, 7.2, 0.22)
+        add_box("pv_frame",    +58.75,by_bl, bz_fl + 0.52, 0.08, 7.2, 0.92)
+#   3) Low-rise Residential Context Blocks across Via Casardi (West) & Via Liberta (South)
+add_box_mm("ctx_cream",   -76.5, -44.0, 0.0, -61.5,  -6.0, 12.2)
+add_box_mm("stucco_vitrani",-76.5, +4.0, 0.0, -61.5, +44.0, 10.6)
+add_box_mm("ctx_cream",   -36.0, +54.0, 0.0,  -4.0, +66.5, 11.8)
+add_box_mm("ctx_ochre",    +4.0, +54.0, 0.0, +38.0, +66.5, 11.2)
+
+
+# ---------------------------------------------------------------------------
+# Finalize Clean Blender Objects & Export GLB / OBJ / .blend
 # ---------------------------------------------------------------------------
 root_col = bpy.data.collections.new("Liceo_Casardi_Sede_Centrale")
 scene.collection.children.link(root_col)
 
-total_verts = 0
-total_faces = 0
+total_verts, total_faces = 0, 0
 for key, bm in BMS.items():
     if len(bm.verts) == 0:
         bm.free()
@@ -765,13 +1475,8 @@ for key, bm in BMS.items():
     total_verts += len(mesh.vertices)
     total_faces += len(mesh.polygons)
 
-print(f"BUILT CASARDI MODEL: {len(root_col.objects)} material-grouped objects, {total_verts} verts, {total_faces} faces")
+print(f"BUILT DETAILED CASARDI V2: {len(root_col.objects)} objects, {total_verts} verts, {total_faces} faces")
 
-
-# ---------------------------------------------------------------------------
-# Export Clean GLB + OBJ/MTL + Native .blend BEFORE adding cameras/lights
-# (so the exported 3D asset contains pure architectural geometry & materials!)
-# ---------------------------------------------------------------------------
 glb_path = OUT_DIR / "casardi_sede_centrale.glb"
 obj_path = OUT_DIR / "casardi_sede_centrale.obj"
 blend_path = OUT_DIR / "casardi_sede_centrale.blend"
@@ -784,33 +1489,27 @@ bpy.ops.export_scene.gltf(
     export_cameras=False,
     export_lights=False,
 )
-bpy.ops.wm.obj_export(
-    filepath=str(obj_path),
-    export_materials=True,
-    export_triangulated_mesh=False,
-)
+bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
 
 
 # ---------------------------------------------------------------------------
-# Setup Crisp Mediterranean Architectural Daylight & Render 6 Multi-Angle Views
+# Lighting (Exterior Sun + Warm Interior Walkable Illumination) & 8 Renders
 # ---------------------------------------------------------------------------
 world = bpy.data.worlds.new("CasardiSky")
 scene.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes.get("Background")
-bg.inputs["Color"].default_value = (0.58, 0.72, 0.92, 1.0)
-bg.inputs["Strength"].default_value = 1.10
+bg.inputs["Color"].default_value = (0.60, 0.75, 0.95, 1.0)
+bg.inputs["Strength"].default_value = 1.15
 
-# Warm Mediterranean Sun from NNW-high so North Main Facade AND Courtyard are sculpted with crisp shadows
 sun_data = bpy.data.lights.new(name="Sun_Main", type="SUN")
-sun_data.energy = 3.6
+sun_data.energy = 3.8
 sun_data.color = (1.0, 0.96, 0.90)
-sun_data.angle = math.radians(1.8)
+sun_data.angle = math.radians(1.6)
 sun_obj = bpy.data.objects.new(name="Sun_Main", object_data=sun_data)
 scene.collection.objects.link(sun_obj)
-sun_obj.rotation_euler = (math.radians(46.0), math.radians(18.0), math.radians(148.0))
+sun_obj.rotation_euler = (math.radians(45.0), math.radians(16.0), math.radians(146.0))
 
-# Secondary gentle fill sun from South-West so South/West facades are also well-lit
 fill_data = bpy.data.lights.new(name="Sun_Fill", type="SUN")
 fill_data.energy = 1.15
 fill_data.color = (0.88, 0.93, 1.0)
@@ -819,13 +1518,39 @@ fill_obj = bpy.data.objects.new(name="Sun_Fill", object_data=fill_data)
 scene.collection.objects.link(fill_obj)
 fill_obj.rotation_euler = (math.radians(55.0), math.radians(-12.0), math.radians(-35.0))
 
-# Save native .blend with lighting ready to inspect/edit in Blender
+# Warm interior area/point lights in Atrium, Exedra, Corridors & Featured Classroom for crisp noise-free renders!
+for idx_l, (lx, ly, lz, pwr) in enumerate([
+    (  0.0, -26.5, 4.7,  750.0),
+    ( -6.5, -26.5, 4.7,  500.0),
+    ( +6.5, -26.5, 4.7,  500.0),
+    (  0.0, -16.8, 4.7,  750.0),
+    (  0.0, -16.8, 9.1,  800.0),
+    (-30.2, -13.5, 4.6,  520.0),
+    (-30.2,  -5.5, 4.6,  520.0),
+    (-30.2,  +4.5, 4.6,  520.0),
+    (-35.2, -15.0, 4.6,  550.0),
+    (-35.2,  -5.5, 4.6,  550.0),
+    (+30.2,  -6.0, 4.6,  520.0),
+]):
+    pt = bpy.data.lights.new(name=f"IntLight_{idx_l}", type="POINT")
+    pt.energy = pwr
+    pt.color = (1.0, 0.96, 0.89)
+    pt.shadow_soft_size = 1.1
+    po = bpy.data.objects.new(name=f"IntLight_{idx_l}", object_data=pt)
+    po.location = (lx, ly, lz)
+    scene.collection.objects.link(po)
+
 bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.use_denoising = False
-scene.cycles.samples = 36
+scene.cycles.max_bounces = 6
+scene.cycles.diffuse_bounces = 2
+scene.cycles.glossy_bounces = 2
+scene.cycles.transparent_max_bounces = 6
+scene.cycles.sample_clamp_direct = 8.0
+scene.cycles.sample_clamp_indirect = 3.2
 scene.render.resolution_x = 1600
 scene.render.resolution_y = 1000
 scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
@@ -836,29 +1561,36 @@ scene.collection.objects.link(cam_obj)
 scene.camera = cam_obj
 
 
-def look_at(cam, pos, target, lens_mm=32.0):
+def look_at(cam, pos, target, lens_mm=30.0):
     cam.location = Vector(pos)
     cam.data.lens = lens_mm
+    cam.data.clip_start = 0.15
     cam.data.clip_end = 500.0
     direction = Vector(target) - Vector(pos)
-    rot_quat = direction.to_track_quat("-Z", "Y")
-    cam.rotation_euler = rot_quat.to_euler()
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
 
+import os
 VIEWS = [
-    ("render_01_front_via_aragona.png",   (  0.0, -96.0, 12.5), (  0.0, -30.5,  6.8), 28.0),
-    ("render_02_pronao_ingresso_100.png", ( -7.5, -52.5,  6.2), (  0.0, -31.8,  7.0), 32.0),
-    ("render_03_birdseye_3q_NE.png",      (+76.0, -82.0, 46.0), (  0.0,  -2.0,  5.0), 34.0),
-    ("render_04_birdseye_3q_SW.png",      (-78.0, +84.0, 46.0), (  0.0,  +2.0,  5.0), 34.0),
-    ("render_05_cortile_ed_esedra.png",   ( +8.0, +24.0, 22.0), ( -2.0, -15.0,  6.5), 26.0),
-    ("render_06_zenith_coperture.png",    (  0.0,  -1.0,138.0), (  0.0,   0.0,  0.0), 35.0),
+    ("render_01_front_via_aragona.png",      (  0.0, -96.0, 12.8), (  0.0, -30.5,  6.8), 28.0, 30),
+    ("render_02_pronao_ingresso_100.png",    ( -6.8, -50.5,  6.5), (  0.0, -31.5,  7.8), 32.0, 32),
+    ("render_03_birdseye_3q_NE.png",         (+82.0, -86.0, 50.0), (  0.0,  -1.0,  4.5), 31.0, 30),
+    ("render_04_birdseye_3q_SW.png",         (-84.0, +88.0, 50.0), (  0.0,  +1.0,  4.5), 31.0, 30),
+    ("render_05_cortile_canestri_esedra.png",( -3.5, +14.5, 10.5), ( -9.2,  -8.0,  4.2), 24.0, 32),
+    ("render_06_zenith_coperture.png",       (  0.0,  -1.0,162.0), (  0.0,   0.0,  0.0), 33.0, 28),
+    ("render_07_interno_corridoio_aule.png", (-29.35,-18.8,  2.72),(-33.4,  -6.0,  2.42),19.0, 44),
+    ("render_08_interno_atrio_esedra.png",   ( -2.2, -29.2,  2.72),( +0.6, -16.8,  2.85),19.0, 44),
 ]
 
-for fname, cpos, ctgt, flens in VIEWS:
+only_set = set(os.environ.get("ONLY_RENDERS", "").split(",")) if os.environ.get("ONLY_RENDERS") else None
+for fname, cpos, ctgt, flens, n_samp in VIEWS:
+    if only_set and not any(tag in fname for tag in only_set):
+        continue
+    scene.cycles.samples = n_samp
     look_at(cam_obj, cpos, ctgt, lens_mm=flens)
     out_img = OUT_DIR / fname
     scene.render.filepath = str(out_img)
     bpy.ops.render.render(write_still=True)
     print("Rendered", out_img.name)
 
-print("ALL EXPORTS AND RENDERS COMPLETE!")
+print("ALL V2 EXPORTS AND RENDERS COMPLETE!")

@@ -1,36 +1,86 @@
 #!/usr/bin/env python3
 """Verify every delivered 3D model in 01_SEDE_CENTRALE/SKETCH_3D/:
-  - Valid GLB + OBJ companions
-  - Confirm ZERO photo textures pasted onto casardi_sede_centrale.glb
-  - Confirm native Blender .blend file is present
+  - Valid GLB (glTF 2.0 binary) + OBJ/MTL companions + Blender .blend source
+  - Confirm ZERO photo textures / embedded images in casardi_sede_centrale.glb
+  - Confirm real transparent window material (alphaMode == 'BLEND')
+  - Confirm all 8 high-res Cycles verification renders (exterior + courtyard + walkable interiors)
 """
+import json
+import struct
 from pathlib import Path
-import trimesh
 
 SKETCH = Path(__file__).resolve().parents[1] / "01_SEDE_CENTRALE" / "SKETCH_3D"
 
 blend_file = SKETCH / "casardi_sede_centrale.blend"
-assert blend_file.is_file() and blend_file.stat().st_size > 100_000, "Missing casardi_sede_centrale.blend"
+assert blend_file.is_file() and blend_file.stat().st_size > 1_000_000, "Missing or invalid casardi_sede_centrale.blend"
 print(f"Blender source present: {blend_file.name} ({blend_file.stat().st_size / 1e6:.2f} MB)")
 
 glb_files = sorted(SKETCH.glob("*.glb"))
 assert any(p.name == "casardi_sede_centrale.glb" for p in glb_files), "Missing casardi_sede_centrale.glb"
 
+
+def parse_glb_header_and_json(path: Path) -> dict:
+    with path.open("rb") as f:
+        magic, version, total_len = struct.unpack("<4sII", f.read(12))
+        assert magic == b"glTF" and version == 2, f"{path.name}: invalid GLB header"
+        assert total_len == path.stat().st_size, f"{path.name}: GLB length mismatch"
+        chunk_len, chunk_type = struct.unpack("<II", f.read(8))
+        assert chunk_type == 0x4E4F534A, f"{path.name}: first chunk is not JSON"
+        return json.loads(f.read(chunk_len).decode("utf-8"))
+
+
 for path in glb_files:
-    scene = trimesh.load(path)
-    parts = list(scene.geometry.values())
-    triangles = sum(len(g.faces) for g in parts)
-    assert parts and triangles > 0, path
+    gltf = parse_glb_header_and_json(path)
+    meshes = gltf.get("meshes", [])
+    accessors = gltf.get("accessors", [])
+    assert meshes, f"{path.name}: empty meshes"
+
+    total_verts = 0
+    total_tris = 0
+    mins, maxs = [1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]
+    for m in meshes:
+        for prim in m.get("primitives", []):
+            pos_idx = prim["attributes"]["POSITION"]
+            pos_acc = accessors[pos_idx]
+            total_verts += pos_acc["count"]
+            if "min" in pos_acc and "max" in pos_acc:
+                for i in range(3):
+                    mins[i] = min(mins[i], pos_acc["min"][i])
+                    maxs[i] = max(maxs[i], pos_acc["max"][i])
+            if "indices" in prim:
+                total_tris += accessors[prim["indices"]]["count"] // 3
+            else:
+                total_tris += pos_acc["count"] // 3
+
     obj = path.with_suffix(".obj")
-    assert obj.is_file(), f"missing OBJ companion: {obj}"
-    lo, hi = scene.bounds
-    # Enforce zero pasted photo textures on main Blender reconstruction
+    assert obj.is_file() and obj.stat().st_size > 1000, f"Missing OBJ companion: {obj}"
+
     if path.name == "casardi_sede_centrale.glb":
-        for g in parts:
-            mat = getattr(g.visual, "material", None)
-            tex = getattr(mat, "baseColorTexture", None) if mat else None
-            assert tex is None, f"Forbidden photo texture found on {path.name}!"
+        assert not gltf.get("images"), f"Forbidden image texture found in {path.name}!"
+        assert not gltf.get("textures"), f"Forbidden texture sampler found in {path.name}!"
+        mats = gltf.get("materials", [])
+        blend_mats = [m["name"] for m in mats if m.get("alphaMode") == "BLEND"]
+        assert blend_mats, "Expected real transparent glass material (alphaMode='BLEND') in casardi_sede_centrale.glb!"
+        assert total_verts > 100_000 and total_tris > 150_000, f"Unexpectedly low detail: {total_verts} verts, {total_tris} tris"
+        print(f"  -> Verified transparent glass materials: {blend_mats}")
+
     print(
-        f"{path.name}: {len(parts)} geometries, {triangles} triangles, "
-        f"bounds {lo.round(2).tolist()} -> {hi.round(2).tolist()}, OBJ present, ZERO photo-textures"
+        f"{path.name} ({path.stat().st_size / 1e6:.2f} MB): {len(meshes)} meshes, "
+        f"{total_verts} vertices, {total_tris} triangles, "
+        f"glTF bounds {[round(x, 2) for x in mins]} -> {[round(x, 2) for x in maxs]}, OBJ present, ZERO photo-textures"
     )
+
+expected_renders = [
+    "render_01_front_via_aragona.png",
+    "render_02_pronao_ingresso_100.png",
+    "render_03_birdseye_3q_NE.png",
+    "render_04_birdseye_3q_SW.png",
+    "render_05_cortile_canestri_esedra.png",
+    "render_06_zenith_coperture.png",
+    "render_07_interno_corridoio_aule.png",
+    "render_08_interno_atrio_esedra.png",
+]
+for rname in expected_renders:
+    rp = SKETCH / rname
+    assert rp.is_file() and rp.stat().st_size > 500_000, f"Missing or corrupt render: {rname}"
+print(f"All {len(expected_renders)} high-res Cycles renders verified (> 0.5 MB each).")
