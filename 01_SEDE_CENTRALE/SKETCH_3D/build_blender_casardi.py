@@ -2170,6 +2170,35 @@ glb_path = OUT_DIR / "casardi_sede_centrale.glb"
 obj_path = OUT_DIR / "casardi_sede_centrale.obj"
 blend_path = OUT_DIR / "casardi_sede_centrale.blend"
 
+# --- glTF / OBJ cannot carry procedural node graphs ---------------------------------
+# When Base Color is driven by nodes the exporter silently writes baseColorFactor
+# [1,1,1,1] -> the whole school, the trees and the ground came out WHITE in the GLB.
+# So: temporarily unlink the procedural inputs (the Principled defaults already hold the
+# exact same colour/roughness), export, then restore the links for the .blend + renders.
+def _unlink_procedural_inputs():
+    removed = []
+    for m in bpy.data.materials:
+        if not m.use_nodes or m.node_tree is None:
+            continue
+        nt = m.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            continue
+        for sock_name in ("Base Color", "Roughness", "Metallic", "Normal"):
+            sock = bsdf.inputs.get(sock_name)
+            if sock is not None and sock.is_linked:
+                for link in list(sock.links):
+                    removed.append((nt, link.from_socket, link.to_socket))
+                    nt.links.remove(link)
+    return removed
+
+
+def _relink_procedural_inputs(removed):
+    for nt, from_sock, to_sock in removed:
+        nt.links.new(from_sock, to_sock)
+
+
+_removed_links = _unlink_procedural_inputs()
 bpy.ops.export_scene.gltf(
     filepath=str(glb_path),
     export_format="GLB",
@@ -2179,6 +2208,8 @@ bpy.ops.export_scene.gltf(
     export_lights=False,
 )
 bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
+_relink_procedural_inputs(_removed_links)
+print(f"EXPORTED GLB/OBJ with {len(_removed_links)} procedural links flattened to flat PBR colours")
 
 
 # ---------------------------------------------------------------------------

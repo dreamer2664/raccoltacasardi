@@ -38,3 +38,16 @@ Aggiornato il 2026-11-27 (v4 fotorealistico: materiali procedurali PBR, cielo fi
 blender --background --python 01_SEDE_CENTRALE/SKETCH_3D/build_blender_casardi.py
 python3 99_WORK/verify_meshes.py
 ```
+
+## 4. Nota sull'export glTF/OBJ (v4.2)
+
+glTF e OBJ non trasportano grafi di nodi procedurali. Se il *Base Color* è pilotato da nodi
+(ColorRamp, Brick, Noise...), l'esportatore Blender scrive `baseColorFactor = [1,1,1,1]` e
+l'intero modello appare **bianco** nel viewer. Lo script ora:
+
+1. scollega temporaneamente i 124 link procedurali da Base Color / Roughness / Metallic / Normal
+   (i valori di default del Principled BSDF contengono già lo stesso colore esatto);
+2. esporta `.glb` e `.obj/.mtl`;
+3. ricollega i nodi, così `.blend` e render Cycles mantengono la grana procedurale.
+
+Verifica automatica: **0 materiali bianchi su 58** nel GLB di v4.2.
