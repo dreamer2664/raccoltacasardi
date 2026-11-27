@@ -62,6 +62,25 @@ for path in glb_files:
         blend_mats = [m["name"] for m in mats if m.get("alphaMode") == "BLEND"]
         assert blend_mats, "Expected real transparent glass material (alphaMode='BLEND') in casardi_sede_centrale.glb!"
         assert total_verts > 100_000 and total_tris > 150_000, f"Unexpectedly low detail: {total_verts} verts, {total_tris} tris"
+
+        # v5 contract: the SCHOOL building alone (objects tagged *_SCUOLA, i.e. excluding
+        # trees, cars, pavements and the whole urban context) must carry >= 5,000,000 triangles.
+        school_tris = 0
+        ctx_tris = 0
+        for m in meshes:
+            name = m.get("name", "")
+            mt = 0
+            for prim in m.get("primitives", []):
+                if "indices" in prim:
+                    mt += accessors[prim["indices"]]["count"] // 3
+                else:
+                    mt += accessors[prim["attributes"]["POSITION"]]["count"] // 3
+            if "_SCUOLA" in name:
+                school_tris += mt
+            elif "_CONTESTO" in name:
+                ctx_tris += mt
+        print(f"  -> Triangles  SCHOOL (building only): {school_tris:,}   CONTEXT (streets/trees/cars): {ctx_tris:,}")
+        assert school_tris >= 5_000_000, f"v5 target missed: school has only {school_tris:,} triangles (< 5,000,000)"
         print(f"  -> Verified transparent glass materials: {blend_mats}")
 
     print(

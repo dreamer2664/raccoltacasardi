@@ -66,6 +66,11 @@ def make_mat(name, rgb255, roughness=0.65, metallic=0.0, alpha=1.0,
     bsdf.inputs["Base Color"].default_value = base
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    # Viewport / Solid-shading colour: without this the .blend opens all-grey even
+    # though the Cycles materials are coloured.
+    m.diffuse_color = base
+    m.roughness = roughness
+    m.metallic = metallic
     if "Coat Weight" in bsdf.inputs and coat > 0.0:
         bsdf.inputs["Coat Weight"].default_value = coat
         bsdf.inputs["Coat Roughness"].default_value = 0.05
@@ -334,13 +339,21 @@ MATS = {
 }
 
 
+# Geometry is accumulated in two independent bucket sets so the triangle budget of the
+# SCHOOL BUILDING can be measured exactly, excluding trees, cars, street and neighbours.
+CTX = False
 BMS = {k: bmesh.new() for k in MATS}
+BMS_CTX = {k: bmesh.new() for k in MATS}
+
+
+def _bm(mat_key):
+    return (BMS_CTX if CTX else BMS)[mat_key]
 
 
 def add_box(mat_key, cx, cy, cz, sx, sy, sz, rot_z=0.0, rot_x=0.0, rot_y=0.0):
     if sx <= 1e-4 or sy <= 1e-4 or sz <= 1e-4:
         return
-    bm = BMS[mat_key]
+    bm = _bm(mat_key)
     ret = bmesh.ops.create_cube(bm, size=1.0)
     mat = Matrix.Translation((cx, cy, cz))
     if abs(rot_z) > 1e-6:
@@ -367,7 +380,7 @@ def add_rod(mat_key, p0, p1, radius=0.04, segs=8):
     L = dv.length
     if L <= 1e-4:
         return
-    bm = BMS[mat_key]
+    bm = _bm(mat_key)
     ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=radius, radius2=radius, depth=L)
     quat = dv.normalized().to_track_quat("Z", "X")
     mat = Matrix.Translation(0.5 * (v0 + v1)) @ quat.to_matrix().to_4x4()
@@ -377,7 +390,7 @@ def add_rod(mat_key, p0, p1, radius=0.04, segs=8):
 def add_prism_xy(mat_key, poly_xy, z0, z1):
     if z1 <= z0 + 1e-4 or len(poly_xy) < 3:
         return
-    bm = BMS[mat_key]
+    bm = _bm(mat_key)
     bot = [bm.verts.new((x, y, z0)) for x, y in poly_xy]
     top = [bm.verts.new((x, y, z1)) for x, y in poly_xy]
     n = len(poly_xy)
@@ -408,10 +421,180 @@ def add_cyl_z(mat_key, cx, cy, z0, z1, radius, segs=20, half_front=False):
 
 
 def add_icosphere(mat_key, cx, cy, cz, rx, ry, rz, subdivisions=2):
-    bm = BMS[mat_key]
+    bm = _bm(mat_key)
     ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
     mat = Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((rx, ry, rz, 1.0))
     bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
+
+
+# ---------------------------------------------------------------------------
+# Detail generators: extruded moulding profiles, lathe-turned solids, tubes
+# ---------------------------------------------------------------------------
+def add_sweep(mat_key, p0, p1, profile, up=(0.0, 0.0, 1.0)):
+    """Extrude a closed 2-D profile [(u,v), ...] along the straight path p0 -> p1.
+
+    This is how real cornices, plinths, handrails and sills are built: a moulded
+    cross-section swept along the run, instead of a plain rectangular box.
+    """
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    if d.length < 1e-6 or len(profile) < 3:
+        return
+    d.normalize()
+    upv = Vector(up)
+    right = d.cross(upv)
+    if right.length < 1e-6:
+        right = d.cross(Vector((1.0, 0.0, 0.0)))
+    right.normalize()
+    upn = right.cross(d).normalized()
+    bm = _bm(mat_key)
+    r0, r1 = [], []
+    for (u, v) in profile:
+        off = right * u + upn * v
+        r0.append(bm.verts.new(a + off))
+        r1.append(bm.verts.new(b + off))
+    n = len(profile)
+    for i in range(n):
+        j = (i + 1) % n
+        try:
+            bm.faces.new([r0[i], r0[j], r1[j], r1[i]])
+        except ValueError:
+            pass
+    try:
+        bm.faces.new(list(reversed(r0)))
+    except ValueError:
+        pass
+    try:
+        bm.faces.new(r1)
+    except ValueError:
+        pass
+
+
+def add_lathe(mat_key, cx, cy, z0, profile_rz, segs=16):
+    """Revolve a (radius, dz) profile around the vertical axis: balusters, corbels,
+    column bases, bosses, knobs — real turned solids."""
+    if len(profile_rz) < 2:
+        return
+    bm = _bm(mat_key)
+    rings = []
+    for (r, dz) in profile_rz:
+        if r <= 1e-5:
+            rings.append([bm.verts.new((cx, cy, z0 + dz))])
+        else:
+            ring = []
+            for s_i in range(segs):
+                ang = 2.0 * math.pi * s_i / segs
+                ring.append(bm.verts.new((cx + r * math.cos(ang), cy + r * math.sin(ang), z0 + dz)))
+            rings.append(ring)
+    for i in range(len(rings) - 1):
+        ra, rb = rings[i], rings[i + 1]
+        if len(ra) == 1 and len(rb) > 1:
+            for s_i in range(len(rb)):
+                try:
+                    bm.faces.new([ra[0], rb[s_i], rb[(s_i + 1) % len(rb)]])
+                except ValueError:
+                    pass
+        elif len(rb) == 1 and len(ra) > 1:
+            for s_i in range(len(ra)):
+                try:
+                    bm.faces.new([ra[s_i], ra[(s_i + 1) % len(ra)], rb[0]])
+                except ValueError:
+                    pass
+        elif len(ra) == len(rb) and len(ra) > 1:
+            for s_i in range(len(ra)):
+                try:
+                    bm.faces.new([ra[s_i], ra[(s_i + 1) % len(ra)], rb[(s_i + 1) % len(rb)], rb[s_i]])
+                except ValueError:
+                    pass
+
+
+# Classic moulded cornice profile (u = projection, v = height), 14 points
+CORNICE_PROFILE = [
+    (0.00, 0.00), (0.10, 0.00), (0.10, 0.05), (0.15, 0.07), (0.15, 0.12),
+    (0.22, 0.15), (0.22, 0.20), (0.30, 0.24), (0.30, 0.30), (0.36, 0.34),
+    (0.36, 0.40), (0.28, 0.42), (0.00, 0.44), (0.00, 0.44),
+]
+
+# Moulded stone sill profile (u = projection, v = thickness)
+SILL_PROFILE = [
+    (0.00, 0.00), (0.05, 0.00), (0.09, -0.02), (0.11, -0.05), (0.11, -0.08),
+    (0.08, -0.09), (0.05, -0.08), (0.00, -0.08),
+]
+
+# Handrail / stringer section
+RAIL_PROFILE = [
+    (0.000, 0.000), (0.030, -0.010), (0.055, 0.000), (0.060, 0.025),
+    (0.055, 0.050), (0.030, 0.060), (0.000, 0.050), (-0.005, 0.025),
+]
+
+
+# Stone architrave around the window reveal (u = projection outward, v = lateral)
+ARCH_PROFILE = [
+    (0.000, -0.040), (0.032, -0.040), (0.058, -0.024), (0.066, 0.000),
+    (0.058, 0.024), (0.032, 0.040), (0.000, 0.040),
+]
+
+# Flat moulded string course (marcapiano) section
+STRING_PROFILE = [
+    (0.000, 0.000), (0.055, 0.000), (0.075, 0.022), (0.075, 0.055),
+    (0.055, 0.075), (0.000, 0.075),
+]
+
+# Rounded parapet coping (u negative = inward over the wall, v = thickness)
+COPE_PROFILE = [
+    (-0.360, 0.000), (0.070, 0.000), (0.098, 0.020), (0.100, 0.048),
+    (0.086, 0.076), (0.056, 0.092), (-0.360, 0.092),
+]
+
+
+def add_ashlar_run(mat_key, p0, p1, out_n, profile, block=0.62, gap=0.014):
+    """Sweep a moulded profile as individual ashlar blocks (visible open joints).
+
+    Real cornices, copings, string courses and architraves are laid as separate
+    stone blocks: the joints are the detail that reads on a facade.
+    """
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    L = d.length
+    if L < 1e-4 or len(profile) < 3:
+        return
+    d.normalize()
+    nv = Vector((out_n[0], out_n[1], 0.0))
+    if nv.length < 1e-6:
+        nv = Vector((1.0, 0.0, 0.0))
+    nv.normalize()
+    bin_v = d.cross(nv)
+    if bin_v.length < 1e-6:
+        bin_v = Vector((0.0, 0.0, 1.0))
+    bin_v.normalize()
+    if abs(d.z) < 0.5 and bin_v.z < 0.0:
+        profile = [(u, -v) for (u, v) in profile]
+    nb = max(1, int(round(L / block)))
+    bl = L / nb
+    bm = _bm(mat_key)
+    n = len(profile)
+    for i in range(nb):
+        s0 = i * bl + 0.5 * gap
+        s1 = (i + 1) * bl - 0.5 * gap
+        ra, rb = [], []
+        for (u, v) in profile:
+            off = nv * u + bin_v * v
+            ra.append(bm.verts.new(a + d * s0 + off))
+            rb.append(bm.verts.new(a + d * s1 + off))
+        for k in range(n):
+            j = (k + 1) % n
+            try:
+                bm.faces.new([ra[k], ra[j], rb[j], rb[k]])
+            except ValueError:
+                pass
+        try:
+            bm.faces.new(list(reversed(ra)))
+        except ValueError:
+            pass
+        try:
+            bm.faces.new(rb)
+        except ValueError:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -430,11 +613,23 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
     def wpt(u, v):
         return (origin_xy[0] + u * tx + v * nx, origin_xy[1] + u * ty + v * ny)
 
-    # 1. Projecting Trani stone sill with drip molding & end corbels
-    sx, sy = wpt(0.0, +0.05)
-    add_box("trani_stone", sx, sy, z0 - 0.04, w + 0.24, 0.16, 0.08, rot_z=rot_z)
-    sx2, sy2 = wpt(0.0, +0.09)
-    add_box("trani_joint", sx2, sy2, z0 - 0.085, w + 0.18, 0.06, 0.02, rot_z=rot_z)
+    # 1. Projecting Trani stone sill: moulded cross-section swept along the opening,
+    #    with a real drip groove, plus two turned stone corbels underneath.
+    _s0 = wpt(-0.5 * w - 0.11, 0.0)
+    _s1 = wpt(+0.5 * w + 0.11, 0.0)
+    add_sweep("trani_stone", (_s0[0], _s0[1], z0 - 0.015), (_s1[0], _s1[1], z0 - 0.015),
+              [(-u, v) for (u, v) in SILL_PROFILE])
+    for _cs in (-1.0, +1.0):
+        _cx, _cy = wpt(_cs * (0.5 * w - 0.10), +0.02)
+        add_lathe("trani_joint", _cx, _cy, z0 - 0.30, [
+            (0.035, 0.00), (0.052, 0.03), (0.060, 0.08), (0.055, 0.14),
+            (0.062, 0.20), (0.075, 0.25), (0.080, 0.28), (0.080, 0.29),
+        ], segs=10)
+    # Drip groove: a thin recessed shadow line under the sill nose
+    _d0 = wpt(-0.5 * w - 0.09, 0.0)
+    _d1 = wpt(+0.5 * w + 0.09, 0.0)
+    add_sweep("trani_joint", (_d0[0], _d0[1], z0 - 0.105), (_d1[0], _d1[1], z0 - 0.105),
+              [(-0.004, 0.0), (0.004, 0.0), (0.004, 0.018), (-0.004, 0.018)])
 
     # 2. Exterior relief architrave/surround (+0.04m proud)
     tw = 0.12
@@ -443,6 +638,14 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
         add_box("stucco_trim", ux, uy, zc, tw, 0.04, h + 0.12, rot_z=rot_z)
     tx_t, ty_t = wpt(0.0, +0.02)
     add_box("stucco_trim", tx_t, ty_t, z1 + 0.06, w + 2 * tw, 0.04, 0.12, rot_z=rot_z)
+    # Moulded stone head-course over the opening + centred keystone
+    _h0 = wpt(-0.5 * w - 0.20, 0.0)
+    _h1 = wpt(+0.5 * w + 0.20, 0.0)
+    add_sweep("trani_joint", (_h0[0], _h0[1], z1 + 0.14), (_h1[0], _h1[1], z1 + 0.14),
+              [(-0.03, 0.0), (0.03, 0.0), (0.05, 0.05), (0.03, 0.09), (-0.03, 0.09)])
+    _kx, _ky = wpt(0.0, 0.0)
+    add_box("trani_stone", _kx, _ky, z1 + 0.155, 0.22, 0.09, 0.20, rot_z=rot_z)
+    add_box("trani_joint", _kx, _ky, z1 + 0.245, 0.26, 0.10, 0.04, rot_z=rot_z)
 
     if blind:
         bx, by = wpt(0.0, -0.06)
@@ -499,15 +702,43 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
         mx, my = wpt(um, fv)
         add_box(frame_mat, mx, my, zc, 0.048, 0.065, h - ft, rot_z=rot_z)
 
+    # 4b. Projecting travertine architrave (ashlar surround) on both jambs + head
+    _tx, _ty = tangent_xy
+    _rv = 0.5 * w + 0.055
+    for _sgn in (-1.0, +1.0):
+        _ax = origin_xy[0] + _sgn * _rv * _tx
+        _ay = origin_xy[1] + _sgn * _rv * _ty
+        add_ashlar_run("trani_stone", (_ax, _ay, z0 - 0.05), (_ax, _ay, z1 + 0.055),
+                       normal_xy, ARCH_PROFILE, block=0.44, gap=0.010)
+    _hx0 = origin_xy[0] - (0.5 * w + 0.095) * _tx
+    _hy0 = origin_xy[1] - (0.5 * w + 0.095) * _ty
+    _hx1 = origin_xy[0] + (0.5 * w + 0.095) * _tx
+    _hy1 = origin_xy[1] + (0.5 * w + 0.095) * _ty
+    add_ashlar_run("trani_stone", (_hx0, _hy0, z1 + 0.055), (_hx1, _hy1, z1 + 0.055),
+                   normal_xy, ARCH_PROFILE, block=0.40, gap=0.010)
+
     # 5. Realistic slatted roller shutter (tapparella) partially dropped inside upper reveal!
     if shutter_drop > 0.03:
         sh_h = h * shutter_drop
-        n_slats = max(3, int(sh_h / 0.065))
+        n_slats = max(3, int(sh_h / 0.055))
         slat_h = sh_h / n_slats
+        shx, shy = wpt(0.0, fv + 0.055)
         for si in range(n_slats):
             sz_i = z1 - 0.04 - (si + 0.5) * slat_h
-            shx, shy = wpt(0.0, fv + 0.055)
-            add_box("shutter_wood", shx, shy, sz_i, w - 0.08, 0.018, slat_h * 0.86, rot_z=rot_z)
+            # each slat is a real curved (cambered) extruded profile, not a flat card
+            _a0 = wpt(-0.5 * (w - 0.08), fv + 0.055)
+            _a1 = wpt(+0.5 * (w - 0.08), fv + 0.055)
+            add_sweep("shutter_wood", (_a0[0], _a0[1], sz_i - slat_h * 0.44),
+                      (_a1[0], _a1[1], sz_i - slat_h * 0.44),
+                      [(-0.009, 0.000), (-0.002, 0.004), (0.006, 0.002), (0.007, -0.006),
+                       (0.001, -0.010), (-0.008, -0.009)])
+        # guide rails + bottom rail + lift handle of the roller shutter
+        for gs in (-1.0, +1.0):
+            _gx, _gy = wpt(gs * (0.5 * w - 0.035), fv + 0.055)
+            add_box("frame_dark", _gx, _gy, z1 - 0.5 * sh_h - 0.02, 0.035, 0.05, sh_h + 0.10, rot_z=rot_z)
+        _bx, _by = wpt(0.0, fv + 0.055)
+        add_box("shutter_wood", _bx, _by, z1 - 0.04 - sh_h - 0.03, w - 0.08, 0.030, 0.06, rot_z=rot_z)
+        add_box("frame_dark", _bx, _by, z1 - 0.04 - sh_h - 0.10, 0.24, 0.05, 0.035, rot_z=rot_z)
 
     # 6. Ground-floor security iron grille (observed on Via Ruggiero Vitrani & Via Liberta!)
     if has_grille:
@@ -521,7 +752,20 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
             rx, ry = wpt(0.0, gv)
             add_box("fence_black", rx, ry, rz, w - 0.04, 0.02, 0.02, rot_z=rot_z)
 
-    # 7. Real transparent glass pane (NO opaque black backing -> interior rooms shine through!)
+    # 7. Glazing beads (fermavetri) all around each sash + real transparent glass pane
+    for _bz in (z0 + ft + 0.03, z_transom - 0.03):
+        _bx0, _by0 = wpt(-0.5 * inner_w, fv - 0.045)
+        _bx1, _by1 = wpt(+0.5 * inner_w, fv - 0.045)
+        add_sweep("frame_gold", (_bx0, _by0, _bz), (_bx1, _by1, _bz),
+                  [(0.0, -0.012), (0.018, -0.012), (0.018, 0.012), (0.0, 0.012)])
+    # Espagnolette / cremonese rod and its keeper
+    _ex, _ey = wpt(0.0, fv - 0.050)
+    add_box("frame_dark", _ex, _ey, z_transom - 0.045, inner_w - 0.06, 0.014, 0.020, rot_z=rot_z)
+    # 3 hinges per leaf on the hinge side + casement stay
+    for _hz in (z0 + 0.22 * h, z0 + 0.50 * h, z0 + 0.78 * h):
+        for _hs in (-1.0, +1.0):
+            _hx, _hy = wpt(_hs * (0.5 * inner_w - 0.03), fv - 0.030)
+            add_cyl_z("frame_dark", _hx, _hy, _hz - 0.05, _hz + 0.05, 0.011, segs=8)
     gx, gy = wpt(0.0, fv - 0.02)
     add_box("glass_clear", gx, gy, zc, w - 0.08, 0.014, h - 0.08, rot_z=rot_z)
 
@@ -660,7 +904,10 @@ def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.40,
 
         if fl_idx == 0:
             z_mid = 5.56
-            place_seg(0.02, L - 0.02, +0.055, +0.004, z_mid - 0.09, z_mid + 0.09, "stucco_trim")
+            place_seg(0.02, L - 0.02, +0.035, +0.004, z_mid - 0.075, z_mid + 0.075, "stucco_trim")
+            add_ashlar_run("trani_stone", (p0[0] + 0.02 * tx + 0.006 * nx, p0[1] + 0.02 * ty + 0.006 * ny, z_mid - 0.075),
+                           (p1[0] - 0.02 * tx + 0.006 * nx, p1[1] - 0.02 * ty + 0.006 * ny, z_mid - 0.075),
+                           (nx, ny), STRING_PROFILE, block=0.70, gap=0.014)
         cur_z = wz1
 
     place_seg(0.0, L, 0.0, -wall_thick, cur_z, z_frieze, wall_mat)
@@ -681,15 +928,51 @@ def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.40,
 
     place_seg(0.0, L, +0.10, -wall_thick, z_frieze, z_cornice_bot, "stucco_trim")
 
-    # 4. Cornice + Parapet + Stone Coping
+    # 3b. Corner quoins (bugne angolari): alternating long/short travertine blocks
+    if L > 6.0:
+        zq0, zq1 = 1.18, z_frieze - 0.04
+        nq = max(6, int(round((zq1 - zq0) / 0.44)))
+        hq = (zq1 - zq0) / nq
+        for _ce in (0, 1):
+            _cx = p0[0] if _ce == 0 else p1[0]
+            _cy = p0[1] if _ce == 0 else p1[1]
+            _ts = +1.0 if _ce == 0 else -1.0
+            for _kk in range(nq):
+                _long = (_kk % 2 == 0)
+                _Lb = 0.92 if _long else 0.50
+                _th = 0.105 if _long else 0.075
+                _uu = _ts * (0.5 * _Lb)
+                add_box("trani_stone", _cx + _uu * tx + (0.014 + 0.5 * _th) * nx,
+                        _cy + _uu * ty + (0.014 + 0.5 * _th) * ny,
+                        zq0 + (_kk + 0.5) * hq, _Lb, _th, hq * 0.93, rot_z=rot_z)
+
+    # 4. Cornice + Parapet + Stone Coping — all laid as real moulded ashlar blocks
     if has_red_cornice:
-        place_seg(0.0, L, +0.34, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "cornice_red")
-        place_seg(0.0, L, +0.39, +0.29, z_cornice_top - 0.14, z_cornice_top + 0.03, "cornice_red")
+        place_seg(0.0, L, +0.22, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "cornice_red")
+        place_seg(0.0, L, +0.26, +0.18, z_cornice_top - 0.14, z_cornice_top + 0.03, "cornice_red")
     else:
-        place_seg(0.0, L, +0.25, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "stucco_trim")
+        place_seg(0.0, L, +0.20, -wall_thick + 0.02, z_cornice_bot, z_cornice_top, "stucco_trim")
+
+    # Projecting moulded cornice (gorge, fillet, cavetto, corona) swept per stone block
+    _cn = "cornice_red" if has_red_cornice else "stucco_trim"
+    add_ashlar_run(_cn, (p0[0] + 0.012 * nx, p0[1] + 0.012 * ny, z_cornice_top - 0.44),
+                   (p1[0] + 0.012 * nx, p1[1] + 0.012 * ny, z_cornice_top - 0.44),
+                   (nx, ny), CORNICE_PROFILE, block=0.66, gap=0.016)
+
+    # Dentil course under the corona (real dentils, each one a separate stone)
+    if has_red_cornice and L > 4.0:
+        _nd = max(2, int(L / 0.245))
+        for _k in range(_nd):
+            _uk = (_k + 0.5) * (L / _nd)
+            add_box("cornice_red", p0[0] + _uk * tx + 0.115 * nx,
+                    p0[1] + _uk * ty + 0.115 * ny, z_cornice_bot - 0.055,
+                    0.105, 0.145, 0.115, rot_z=rot_z)
 
     place_seg(0.0, L, +0.03, -0.34, z_cornice_top, z_parapet_top - 0.12, wall_mat)
-    place_seg(0.0, L, +0.09, -0.38, z_parapet_top - 0.12, z_parapet_top, "trani_stone")
+    # Moulded stone coping over the parapet, block by block
+    add_ashlar_run("trani_stone", (p0[0] + 0.03 * nx, p0[1] + 0.03 * ny, z_parapet_top - 0.105),
+                   (p1[0] + 0.03 * nx, p1[1] + 0.03 * ny, z_parapet_top - 0.105),
+                   (nx, ny), COPE_PROFILE, block=0.72, gap=0.014)
 
     # 5. Architectural Floodlights on brackets along cornice + Downspouts (observed in crop_A & crop_B!)
     if floodlights and n_bays >= 3:
@@ -1262,6 +1545,135 @@ def add_stair_flight(x0, y0, z0, x1, y1, z1, width=1.65, n_steps=18):
             add_box("fence_black", px_p, py_p, pz_p + 0.46, 0.04, 0.04, 0.92)
 
 
+# --- Real school furniture, built part by part ---------------------------------
+def add_school_chair(x, y, z, rot=0.0, seat_mat="wood_warm", frame_mat="fence_black"):
+    """Classroom chair: 4 tapered tube legs, seat frame + seat, two uprights and
+    a slatted backrest. Every part is separate geometry, nothing floats."""
+    c, sn = math.cos(rot), math.sin(rot)
+
+    def R(px, py):
+        return (x + px * c - py * sn, y + px * sn + py * c)
+
+    for lx, ly in ((-0.17, -0.15), (0.17, -0.15), (-0.17, 0.15), (0.17, 0.15)):
+        px, py = R(lx, ly)
+        add_lathe(frame_mat, px, py, z, [
+            (0.017, 0.00), (0.015, 0.20), (0.013, 0.38), (0.014, 0.40), (0.014, 0.41),
+        ], segs=8)
+    # seat frame rails + seat board with rounded front edge
+    for ry in (-0.15, 0.15):
+        px, py = R(0.0, ry)
+        add_box(frame_mat, px, py, z + 0.405, 0.36, 0.022, 0.030, rot_z=rot)
+    for rx in (-0.17, 0.17):
+        px, py = R(rx, 0.0)
+        add_box(frame_mat, px, py, z + 0.405, 0.022, 0.32, 0.030, rot_z=rot)
+    px, py = R(0.0, 0.0)
+    add_box(seat_mat, px, py, z + 0.432, 0.385, 0.365, 0.022, rot_z=rot)
+    # backrest: two uprights, three slats, top rail
+    for bx in (-0.155, 0.155):
+        px, py = R(bx, 0.165)
+        add_box(frame_mat, px, py, z + 0.615, 0.020, 0.020, 0.415, rot_z=rot)
+    for sz in (0.545, 0.625, 0.705):
+        px, py = R(0.0, 0.170)
+        add_box(seat_mat, px, py, z + sz, 0.325, 0.018, 0.062, rot_z=rot)
+    px, py = R(0.0, 0.170)
+    add_box(seat_mat, px, py, z + 0.775, 0.345, 0.022, 0.040, rot_z=rot)
+
+
+def add_student_desk(x, y, z, rot=0.0, w=1.15, d=0.55):
+    """Two-seat classroom desk: moulded top, edge banding, four legs, modesty
+    panel, open book shelf and a drawer front with a real handle."""
+    c, sn = math.cos(rot), math.sin(rot)
+
+    def R(px, py):
+        return (x + px * c - py * sn, y + px * sn + py * c)
+
+    px, py = R(0.0, 0.0)
+    add_box("wood_warm", px, py, z + 0.735, w, d, 0.035, rot_z=rot)
+    # edge banding (4 moulded strips)
+    for dy in (-d * 0.5 + 0.008, d * 0.5 - 0.008):
+        tx, ty = R(0.0, dy)
+        add_box("wood_warm", tx, ty, z + 0.712, w, 0.016, 0.020, rot_z=rot)
+    for dx in (-w * 0.5 + 0.008, w * 0.5 - 0.008):
+        tx, ty = R(dx, 0.0)
+        add_box("wood_warm", tx, ty, z + 0.712, 0.016, d, 0.020, rot_z=rot)
+    # legs (square steel section, tapered visually by the chamfer pass)
+    for lx in (-w * 0.5 + 0.07, w * 0.5 - 0.07):
+        for ly in (-d * 0.5 + 0.06, d * 0.5 - 0.06):
+            tx, ty = R(lx, ly)
+            add_box("fence_black", tx, ty, z + 0.36, 0.032, 0.032, 0.70, rot_z=rot)
+    # rails + modesty panel + book rack
+    for ly in (-d * 0.5 + 0.06, d * 0.5 - 0.06):
+        tx, ty = R(0.0, ly)
+        add_box("fence_black", tx, ty, z + 0.30, w - 0.10, 0.026, 0.026, rot_z=rot)
+    tx, ty = R(0.0, -d * 0.5 + 0.06)
+    add_box("wood_warm", tx, ty, z + 0.52, w - 0.12, 0.014, 0.30, rot_z=rot)
+    tx, ty = R(0.0, d * 0.5 - 0.09)
+    add_box("wood_warm", tx, ty, z + 0.20, w - 0.16, 0.30, 0.020, rot_z=rot)
+    # drawer front + handle
+    tx, ty = R(0.0, d * 0.5 - 0.075)
+    add_box("wood_warm", tx, ty, z + 0.60, w - 0.30, 0.020, 0.14, rot_z=rot)
+    add_box("pv_frame", tx, ty - 0.018, z + 0.60, 0.16, 0.012, 0.016, rot_z=rot)
+
+
+def add_radiator(x, y, z, length=1.20, rot=0.0, n_fins=26):
+    """Cast-iron/tubular radiator: individual fins, top grille, wall brackets,
+    inlet/outlet pipes and thermostatic valve."""
+    c, sn = math.cos(rot), math.sin(rot)
+
+    def R(px, py):
+        return (x + px * c - py * sn, y + px * sn + py * c)
+
+    step = length / n_fins
+    for f in range(n_fins):
+        fx = -0.5 * length + (f + 0.5) * step
+        px, py = R(fx, 0.0)
+        add_box("sign_white", px, py, z + 0.30, step * 0.52, 0.105, 0.56, rot_z=rot)
+    px, py = R(0.0, 0.0)
+    add_box("sign_white", px, py, z + 0.585, length, 0.135, 0.030, rot_z=rot)
+    add_box("sign_white", px, py, z + 0.020, length, 0.135, 0.030, rot_z=rot)
+    for bx in (-0.42 * length, 0.42 * length):
+        px, py = R(bx, 0.075)
+        add_box("fence_black", px, py, z + 0.34, 0.05, 0.06, 0.10, rot_z=rot)
+    for ex in (-0.5 * length - 0.03, 0.5 * length + 0.03):
+        px, py = R(ex, 0.0)
+        add_lathe("pv_frame", px, py, z + 0.02, [
+            (0.018, 0.00), (0.018, 0.24), (0.026, 0.28), (0.026, 0.34), (0.014, 0.36),
+        ], segs=8)
+    px, py = R(-0.5 * length - 0.03, 0.06)
+    add_lathe("pv_frame", px, py, z + 0.30, [
+        (0.028, 0.00), (0.028, 0.05), (0.020, 0.07), (0.020, 0.11), (0.030, 0.13),
+    ], segs=8)
+
+
+def add_bookshelf(x, y, z, w=1.10, h=2.05, d=0.34, rot=0.0, n_shelves=5, seed=0):
+    """Bookcase with frame, back panel, shelves and rows of individual books."""
+    rng = random.Random(seed * 977 + 13)
+    c, sn = math.cos(rot), math.sin(rot)
+
+    def R(px, py):
+        return (x + px * c - py * sn, y + px * sn + py * c)
+
+    px, py = R(0.0, 0.0)
+    add_box("wood_warm", px, py, z + h * 0.5, w, d, h)
+    px, py = R(0.0, d * 0.5 - 0.012)
+    add_box("wood_warm", px, py, z + h * 0.5, w - 0.06, 0.02, h - 0.06)
+    book_mats = ("flag_red", "desk_blue", "plaque_yellow", "sign_white", "flag_green", "wood_portal")
+    for s_i in range(n_shelves):
+        zs = z + 0.06 + s_i * ((h - 0.12) / max(1, n_shelves - 1))
+        px, py = R(0.0, 0.0)
+        add_box("wood_warm", px, py, zs, w - 0.05, d - 0.03, 0.022)
+        if s_i == n_shelves - 1:
+            continue
+        bx = -0.5 * (w - 0.12)
+        while bx < 0.5 * (w - 0.16):
+            bw = rng.uniform(0.022, 0.055)
+            bh = rng.uniform(0.20, 0.30)
+            px, py = R(bx + bw * 0.5, -0.02)
+            add_box(book_mats[rng.randrange(len(book_mats))], px, py,
+                    zs + 0.012 + bh * 0.5, bw, d - 0.10, bh, rot_z=rot)
+            bx += bw + rng.uniform(0.002, 0.008)
+
+
 def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
     """Generic realistic classroom or computer lab furniture inside room bounds.
     All furniture sits on the floor; blackboards are flush to the wall; ceiling
@@ -1284,6 +1696,17 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
             lx, ly = cx + 1.25 * math.cos(ang), cy + 1.25 * math.sin(ang)
             add_box("fence_black", lx, ly, z_floor + 0.79, 0.36, 0.26, 0.02, rot_z=ang)
             add_box("fence_black", lx + 0.11 * math.cos(ang), ly + 0.11 * math.sin(ang), z_floor + 0.92, 0.02, 0.36, 0.24, rot_z=ang)
+            # full workstation: LCD panel + stand + keyboard + mouse + tower under the top
+            mx = cx + 1.25 * math.cos(ang) - 0.16 * math.cos(ang)
+            my = cy + 1.25 * math.sin(ang) - 0.16 * math.sin(ang)
+            add_box("fence_black", mx, my, z_floor + 0.98, 0.03, 0.44, 0.30, rot_z=ang)
+            add_box("desk_blue", mx, my, z_floor + 0.98, 0.012, 0.40, 0.26, rot_z=ang)
+            add_box("fence_black", mx, my, z_floor + 0.86, 0.03, 0.10, 0.10, rot_z=ang)
+            add_box("fence_black", lx, ly, z_floor + 0.815, 0.15, 0.42, 0.015, rot_z=ang)
+            add_box("fence_black", lx - 0.14 * math.cos(ang), ly - 0.14 * math.sin(ang), z_floor + 0.815,
+                    0.055, 0.09, 0.022, rot_z=ang)
+            add_box("fence_black", cx + 0.55 * math.cos(ang), cy + 0.55 * math.sin(ang), z_floor + 0.30,
+                    0.20, 0.45, 0.42, rot_z=ang)
             chx, chy = cx + 2.25 * math.cos(ang), cy + 2.25 * math.sin(ang)
             add_cyl_z("desk_blue", chx, chy, z_floor, z_floor + 0.42, 0.20, segs=10)
             add_box("desk_blue", chx, chy, z_floor + 0.44, 0.44, 0.44, 0.05, rot_z=ang)
@@ -1308,19 +1731,24 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
         add_box("fence_black", x0 + 1.35, cy + 0.9, z_floor + 0.37, 0.68, 1.35, 0.70)
         add_box("wood_warm",   x1 - 0.28, cy, z_floor + 1.05, 0.45, 2.60, 2.10)
         add_box("desk_blue",   x1 - 0.28, cy, z_floor + 1.55, 0.03, 2.40, 0.90)
-        # Student desks facing -X (toward blackboard); chairs on solid bases
+        # Student desks facing the blackboard (-X), each with its own chair
         for r in range(3):
             dx = x0 + 2.85 + r * 1.55
             if dx > x1 - 0.8:
                 break
             for c in range(3):
                 dy = y0 + 1.45 + c * ((ry - 2.9) / 2.0)
-                add_box("wood_warm",   dx, dy, z_floor + 0.72, 0.62, 1.15, 0.04)
-                add_box("fence_black", dx, dy - 0.50, z_floor + 0.36, 0.52, 0.04, 0.70)
-                add_box("fence_black", dx, dy + 0.50, z_floor + 0.36, 0.52, 0.04, 0.70)
-                add_box("wood_warm",   dx + 0.48, dy, z_floor + 0.22, 0.40, 0.42, 0.44)
-                add_box("wood_warm",   dx + 0.48, dy, z_floor + 0.46, 0.40, 0.42, 0.04)
-                add_box("wood_warm",   dx + 0.66, dy, z_floor + 0.70, 0.04, 0.42, 0.48)
+                add_student_desk(dx, dy, z_floor, rot=math.radians(90.0))
+                add_school_chair(dx + 0.52, dy, z_floor, rot=math.radians(270.0))
+        # Wall fittings: bookcase, radiator under the window, bin, coat rail, projector
+        add_bookshelf(x1 - 0.34, cy - 0.9, z_floor, rot=math.radians(90.0), seed=int(abs(x1) * 7 + 3))
+        add_radiator(x1 - 0.20, cy + 1.35, z_floor, length=1.15, rot=math.radians(90.0))
+        add_lathe("fence_black", x0 + 0.55, y1 - 0.55, z_floor, [
+            (0.14, 0.00), (0.15, 0.02), (0.16, 0.34), (0.15, 0.36), (0.155, 0.37),
+        ], segs=12)
+        px, py = cx, y0 + 0.45
+        add_box("fence_black", px, py, z_floor + 1.15, 0.06, 0.12, 0.06)
+        add_box("sign_white", px, py, z_floor + 1.02, 0.02, 0.06, 0.20)
     else:
         # Wing rooms along East/West streets: blackboard FLUSH to the South wall
         add_box("wood_warm",   cx, y0 - 0.36, z_floor + 1.65, 2.85, 0.05, 1.25)
@@ -1339,12 +1767,16 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
                 break
             for c in range(3):
                 dx = x0 + 1.35 + c * ((rx - 2.7) / 2.0)
-                add_box("wood_warm",   dx, dy, z_floor + 0.72, 1.05, 0.60, 0.04)
-                add_box("fence_black", dx - 0.46, dy, z_floor + 0.36, 0.04, 0.50, 0.70)
-                add_box("fence_black", dx + 0.46, dy, z_floor + 0.36, 0.04, 0.50, 0.70)
-                add_box("wood_warm",   dx, dy + 0.48, z_floor + 0.22, 0.42, 0.40, 0.44)
-                add_box("wood_warm",   dx, dy + 0.48, z_floor + 0.46, 0.42, 0.40, 0.04)
-                add_box("wood_warm",   dx, dy + 0.66, z_floor + 0.70, 0.42, 0.04, 0.48)
+                add_student_desk(dx, dy, z_floor, rot=0.0)
+                add_school_chair(dx, dy + 0.52, z_floor, rot=math.radians(180.0))
+        add_bookshelf(cx + 0.9, y1 - 0.34, z_floor, rot=0.0, seed=int(abs(y1) * 11 + 5))
+        add_radiator(cx - 1.35, y1 - 0.20, z_floor, length=1.15, rot=0.0)
+        add_lathe("fence_black", x1 - 0.55, y0 + 0.55, z_floor, [
+            (0.14, 0.00), (0.15, 0.02), (0.16, 0.34), (0.15, 0.36), (0.155, 0.37),
+        ], segs=12)
+        px, py = cx + 2.0, y0 + 0.45
+        add_box("fence_black", px, py, z_floor + 1.15, 0.06, 0.12, 0.06)
+        add_box("sign_white", px, py, z_floor + 1.02, 0.02, 0.06, 0.20)
 
 
 # --- Build Grand Atrium, Twin Monumental Staircases & Walkable C-Ring Corridors on BOTH Floors! ---
@@ -1532,6 +1964,9 @@ for zs_fl in (5.10, 8.95):
 # ---------------------------------------------------------------------------
 # 6. COURTYARD REGULATION BASKETBALL & VOLLEYBALL COURTS + URBAN SURROUNDINGS
 # ---------------------------------------------------------------------------
+# Everything from here on is SITE context (courts, trees, street furniture, cars,
+# neighbouring blocks) and is deliberately excluded from the SCHOOL triangle budget.
+CTX = True
 add_box_mm("asphalt",      -78.0, -70.0, -0.28, +78.0, +68.0, -0.08)
 # Distant urban ground so that high/bird's-eye cameras never see the empty sky hemisphere
 add_box_mm("ground_far", -600.0, -600.0, -0.36, +600.0, +600.0, -0.29)
@@ -2148,23 +2583,63 @@ ctx_window_grid("y", +54.0, +7.0, +35.0, 4.0, (2.6, 5.7, 8.8), facing=-1.0)
 root_col = bpy.data.collections.new("Liceo_Casardi_Sede_Centrale")
 scene.collection.children.link(root_col)
 
-total_verts, total_faces = 0, 0
-for key, bm in BMS.items():
-    if len(bm.verts) == 0:
+def _emit(bags, suffix):
+    tot_v, tot_f = 0, 0
+    for key, bm in bags.items():
+        if len(bm.verts) == 0:
+            bm.free()
+            continue
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(MATS[key].name + suffix + "_Mesh")
+        bm.to_mesh(mesh)
         bm.free()
-        continue
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(MATS[key].name + "_Mesh")
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(MATS[key].name, mesh)
-    obj.data.materials.append(MATS[key])
-    root_col.objects.link(obj)
-    total_verts += len(mesh.vertices)
-    total_faces += len(mesh.polygons)
+        obj = bpy.data.objects.new(MATS[key].name + suffix, mesh)
+        obj.data.materials.append(MATS[key])
+        root_col.objects.link(obj)
+        tot_v += len(mesh.vertices)
+        tot_f += len(mesh.polygons)
+    return tot_v, tot_f
 
-print(f"BUILT DETAILED CASARDI V2: {len(root_col.objects)} objects, {total_verts} verts, {total_faces} faces")
+
+school_v, school_f = _emit(BMS, "_SCUOLA")
+ctx_v, ctx_f = _emit(BMS_CTX, "_CONTESTO")
+
+# Real chamfered edges on every element: the single biggest "it looks like a model"
+# tell. Angle-limited so flat assemblies stay flat, clamped so 8 mm reveals survive.
+bpy.context.view_layer.objects.active = None
+for obj in list(root_col.objects):
+    mod = obj.modifiers.new("EdgeChamfer", "BEVEL")
+    mod.width = 0.013
+    mod.segments = 2
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(32.0)
+    mod.miter_outer = "MITER_ARC"
+    mod.use_clamp_overlap = True
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    try:
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    except Exception as exc:
+        print("bevel skipped on", obj.name, exc)
+    obj.select_set(False)
+
+
+def _tris(collections_suffix):
+    t = 0
+    for obj in root_col.objects:
+        if obj.name.endswith(collections_suffix):
+            me = obj.data
+            me.calc_loop_triangles()
+            t += len(me.loop_triangles)
+    return t
+
+
+school_tris = _tris("_SCUOLA")
+ctx_tris = _tris("_CONTESTO")
+print(f"BUILT CASARDI: {len(root_col.objects)} objects")
+print(f"SCHOOL   : {school_v} verts / {school_f} faces -> {school_tris} triangles")
+print(f"CONTEXT  : {ctx_v} verts / {ctx_f} faces -> {ctx_tris} triangles")
 
 glb_path = OUT_DIR / "casardi_sede_centrale.glb"
 obj_path = OUT_DIR / "casardi_sede_centrale.obj"
@@ -2198,18 +2673,10 @@ def _relink_procedural_inputs(removed):
         nt.links.new(from_sock, to_sock)
 
 
-_removed_links = _unlink_procedural_inputs()
-bpy.ops.export_scene.gltf(
-    filepath=str(glb_path),
-    export_format="GLB",
-    export_apply=True,
-    export_materials="EXPORT",
-    export_cameras=False,
-    export_lights=False,
-)
-bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
-_relink_procedural_inputs(_removed_links)
-print(f"EXPORTED GLB/OBJ with {len(_removed_links)} procedural links flattened to flat PBR colours")
+# v5: the export is deliberately done AFTER the .blend is saved (see below). Writing the
+# 6.4 M-triangle GLB/OBJ needs ~1.4 GB on its own and used to OOM the build before the
+# .blend was ever written; `SKIP_EXPORT=1` builds/saves the scene only, then
+# `export_glb_obj.py` exports from the saved .blend in a fresh process.
 
 
 # ---------------------------------------------------------------------------
@@ -2430,6 +2897,26 @@ scene.cycles.samples = 32
 look_at(cam_obj, VIEWS[0][1], VIEWS[0][2], lens_mm=VIEWS[0][3])
 bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 print("SAVED BLEND WITH CAMERA + RENDER CONFIG")
+
+# ---------------------------------------------------------------------------
+# glTF / OBJ export (universal deliverables), from the saved scene
+# ---------------------------------------------------------------------------
+if os.environ.get("SKIP_EXPORT") != "1":
+    _removed_links = _unlink_procedural_inputs()
+    bpy.ops.export_scene.gltf(
+        filepath=str(glb_path),
+        export_format="GLB",
+        export_apply=True,
+        export_materials="EXPORT",
+        export_cameras=False,
+        export_lights=False,
+    )
+    bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
+    _relink_procedural_inputs(_removed_links)
+    print(f"EXPORTED GLB/OBJ with {len(_removed_links)} procedural links flattened to flat PBR colours")
+
+else:
+    print("SKIP_EXPORT=1 -> GLB/OBJ not written in this run")
 
 only_set = set(os.environ.get("ONLY_RENDERS", "").split(",")) if os.environ.get("ONLY_RENDERS") else None
 test_spp = int(os.environ.get("TEST_SAMPLES", "0") or 0)

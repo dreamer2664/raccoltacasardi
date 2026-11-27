@@ -53,3 +53,38 @@ I token GitHub e qualunque altra credenziale sono memorizzati **fuori dal reposi
   - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.obj` + `.mtl` (**19 MB**)
   - **10 render Cycles 1440×900** con denoise OIDN (4 vie + cortile + coperture + 2 interni): `render_01_front_via_aragona.png` .. `render_10_via_liberta_sud.png`
   - `01_SEDE_CENTRALE/SKETCH_3D/render_view.py` + `views.json`: rigenera una singola vista in un processo dedicato (memoria controllata)
+
+## Aggiornamento 2026-11-27 — v5 «passata di realismo»: **5.423.890 triangoli per il solo edificio scolastico**
+
+La v5 è la revisione millimetrica chiesta pezzo per pezzo: nessun triangolo aggiunto «a riempimento», solo dettaglio costruttivo reale (profilati modanati, blocchi di pietra con giunti, ferramenta, arredi).
+
+- **Contabilità separata scuola / contesto**: lo script ora instrada ogni elemento in due gruppi, `*_SCUOLA` (l'edificio) e `*_CONTESTO` (alberi, auto, strade, isolati vicini, marciapiedi). Il requisito riguarda **solo la scuola**.
+  - **SCUOLA: 5.423.890 triangoli** (2.804.918 vertici / 2.648.977 facce) → obiettivo 5.000.000 **superato di 423.890 triangoli** (+8,5%).
+  - CONTESTO: 951.294 triangoli (491.868 vertici / 544.567 facce).
+  - Totale scena: **6.375.184 triangoli**, 88 oggetti, 58 materiali PBR procedurali.
+- **Nuovi generatori geometrici** (nessuna scorciatoia, geometria vera):
+  - `add_sweep` / `add_ashlar_run`: estrusione di un profilo 2D lungo un percorso, spezzata in **blocchi di pietra singoli con giunti aperti** (come si costruisce davvero un cornicione).
+  - `add_lathe`: solidi torniti a rivoluzione (mensole, balaustri, colonnine, valvole dei termosifoni).
+  - Profili `CORNICE_PROFILE` (gola + pianetto + cavetto + corona), `SILL_PROFILE`, `ARCH_PROFILE`, `STRING_PROFILE`, `COPE_PROFILE`, `RAIL_PROFILE`.
+- **Facciate (ogni fronte)**:
+  - cornicione modanato a **blocchi di travertino/pietra** sul perimetro (profilo a 14 punti), con **dentelli singoli** sotto la corona (uno ogni 24,5 cm) e **cimasa coprimuro modanata** sui parapetti;
+  - **bugne angolari** alternate lunghe/corte (0,92 / 0,50 m) su ogni cantonale;
+  - **marcapiano modanato** all'altezza del primo piano, in blocchi;
+  - **architravi in travertino** su ogni finestra: due stipiti + architrave superiore, tutti in blocchi separati con giunti aperti;
+  - davanzali modanati con gola e **mensole tornite** a `segs=10`, gocciolatoio, cimasa e chiave di volta.
+- **Serramenti**: tapparella a **lamelle curve estrose** (profilo reale, non un pannello piatto), guide laterali, barra inferiore e maniglia; fermavetri perimetrali; asta cremonese; **3 cerniere per anta** (6 per finestra); vetro realmente trasparente.
+- **Arredi scolastici reali** (prima erano semplici parallelepipedi):
+  - `add_student_desk`: banco a due posti con piano modanato, bordo perimetrale, quattro gambe, traversi, pannello frangivista, portacarte e cassetto con maniglia;
+  - `add_school_chair`: sedia con quattro gambe tornite, telaio, seduta, due montanti e schienale a tre doghe;
+  - `add_radiator`: termosifone a 26 alette con valvola a testa tornita;
+  - `add_bookshelf`: libreria a cinque ripiani con libri singoli (casuale ma deterministico, `random.Random(seed)`);
+  - laboratorio informatico: postazioni complete (monitor + base + tastiera + mouse + tower).
+- **Deliverable rigenerati**:
+  - `casardi_sede_centrale.glb` — **326,8 MB** (GLB non compresso, 74 mesh, 58 materiali, **0 materiali bianchi**, **0 immagini/texture**);
+  - `casardi_sede_centrale.blend` — **212,5 MB** (scena nativa con cielo, sole, camera, compositing; colori visibili anche in viewport grazie a `diffuse_color`);
+  - `casardi_sede_centrale.obj` + `.mtl` — **303,8 MB**;
+  - **10 render Cycles 1440×900** (64 spp esterni / 32 spp interni) con denoise OIDN applicato in un secondo processo.
+- **Nota tecnica sui render**: con ~6,4 M triangoli il denoiser *dentro* il render non entra più nei 2 GB della macchina (OOM a 1,62 GB); l'immagine viene quindi resa «grezza» e denoisata a parte da `denoise_png.py`, che tiene in memoria solo il PNG finale.
+- **Nota tecnica sull'export**: l'esportazione GLB/OBJ di 6,4 M triangoli richiede ~1,4 GB transienti e uccideva il build *prima* del salvataggio del `.blend`. Ora il build salva prima la scena, poi `export_glb_obj.py` esporta da un processo dedicato.
+- **Validazione**: `99_WORK/verify_meshes.py` contiene il contratto v5 — fallisce se la scuola scende sotto **5.000.000** triangoli; `99_WORK/audit_glb_materials.py` verifica i 58 materiali PBR del GLB.
+- **Nota sul repository**: i binari v5 (GLB 327 MB, BLEND 212 MB, OBJ 304 MB) superano il limite GitHub di 100 MB per file, quindi **non sono versionati in Git**: sono pubblicati come **asset della Release v5.0** (link diretti scaricabili), mentre nel repository restano script, render, documentazione e database fotografico.

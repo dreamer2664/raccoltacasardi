@@ -52,6 +52,10 @@ if res and "x" in res:
     _rx, _ry = res.split("x")
     scene.render.resolution_x, scene.render.resolution_y = int(_rx), int(_ry)
 scene.cycles.samples = samples if samples > 0 else view["samples"]
+# v5 note: the geometry is now ~5.4 M triangles, so the in-render OIDN denoiser no longer
+# fits in this 2 GB box (peak RSS 1.62 GB -> OOM). We render raw and denoise in a second,
+# tiny process (denoise_png.py) that only holds the final image.
+scene.cycles.use_denoising = False
 scene.render.filepath = str(OUT_DIR / wanted)
 bpy.ops.render.render(write_still=True)
 print("RENDERED", wanted, "samples", scene.cycles.samples)
