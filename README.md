@@ -88,3 +88,15 @@ La v5 è la revisione millimetrica chiesta pezzo per pezzo: nessun triangolo agg
 - **Nota tecnica sull'export**: l'esportazione GLB/OBJ di 6,4 M triangoli richiede ~1,4 GB transienti e uccideva il build *prima* del salvataggio del `.blend`. Ora il build salva prima la scena, poi `export_glb_obj.py` esporta da un processo dedicato.
 - **Validazione**: `99_WORK/verify_meshes.py` contiene il contratto v5 — fallisce se la scuola scende sotto **5.000.000** triangoli; `99_WORK/audit_glb_materials.py` verifica i 58 materiali PBR del GLB.
 - **Nota sul repository**: i binari v5 (GLB 327 MB, BLEND 212 MB, OBJ 304 MB) superano il limite GitHub di 100 MB per file, quindi **non sono versionati in Git**: sono pubblicati come **asset della Release v5.0** (link diretti scaricabili), mentre nel repository restano script, render, documentazione e database fotografico.
+
+### Download diretto (Release v5.0)
+
+| File | Contenuto | Dimensione |
+|---|---|---|
+| [casardi_sede_centrale.glb](https://github.com/dreamer2664/raccoltacasardi/releases/download/v5.0/casardi_sede_centrale.glb) | Modello completo glTF 2.0 — 6.375.184 triangoli (5.423.890 la sola scuola), 58 materiali PBR | 326,8 MB |
+| [casardi_sede_centrale.blend](https://github.com/dreamer2664/raccoltacasardi/releases/download/v5.0/casardi_sede_centrale.blend) | Scena nativa Blender 4.3.2 (materiali procedurali, cielo, sole, camera) | 212,5 MB |
+| [casardi_sede_centrale_obj_mtl.zip](https://github.com/dreamer2664/raccoltacasardi/releases/download/v5.0/casardi_sede_centrale_obj_mtl.zip) | Wavefront OBJ + MTL | 50,6 MB |
+| [casardi_v5_render_10viste.zip](https://github.com/dreamer2664/raccoltacasardi/releases/download/v5.0/casardi_v5_render_10viste.zip) | Le 10 viste di verifica Cycles 1440×900 | 15,2 MB |
+| [casardi_v5_anteprima.png](https://github.com/dreamer2664/raccoltacasardi/releases/download/v5.0/casardi_v5_anteprima.png) | Anteprima del prospetto su Via d'Aragona | 1,6 MB |
+
+Pagina release: <https://github.com/dreamer2664/raccoltacasardi/releases/tag/v5.0>
