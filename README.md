@@ -42,3 +42,13 @@ I token GitHub e qualunque altra credenziale sono memorizzati **fuori dal reposi
 ## Git LFS
 
 `git-lfs` non è installato nell'ambiente di lavoro. Fino a nuova configurazione i file binari sono limitati a dimensioni compatibili con i normali commit Git; gli originali non vengono sostituiti da miniature. Eventuali limiti sono documentati in `08_REPORT/`.
+
+## Aggiornamento 2026-11-27 — Rilievo perimetrale (646 foto da Mappe/Street View) + Ricostruzione completa Blender 4.3
+
+- **Archivio fotografico**: **961 immagini indicizzate** in `00_MASTER_INDEX/images.csv` (**656 Sede Centrale** + 305 Non Classificato), superando la soglia di 500 fotografie qualificate.
+- **Rilievo perimetrale e satellitare**: **646 viste georeferenziate** in `01_SEDE_CENTRALE/RILIEVO_STREETVIEW_SATELLITE/` e `00_MASTER_INDEX/streetview_survey_index.csv` lungo Via Ferdinando I d'Aragona, Via Ruggiero Vitrani, Via Libertà e Via Alfredo Casardi + viste satellitari/ortofoto. Fonti senza registrazione documentate in `08_REPORT/streetview_sources_plan.md`.
+- **Modello 3D completo in Blender 4.3.2 (ZERO foto incollate)**:
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.glb` (4,2 MB, 51.960 vertici, 42.299 facce)
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.blend` (file nativo Blender)
+  - `01_SEDE_CENTRALE/SKETCH_3D/casardi_sede_centrale.obj` + `.mtl`
+  - Render Cycles 1600×1000: `render_01_front_via_aragona.png` .. `render_06_zenith_coperture.png`

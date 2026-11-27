@@ -72,3 +72,10 @@ L'utente ha segnalato che le immagini della ricerca `liceo_casardi_aule_interne`
 
 - L'utente ha chiesto di aggiungere alla to-do list una nuova attività: **Google Maps / Street View / siti di mappe su Via d'Aragona, Barletta**, con quanti più screenshot possibili della scuola (vista satellitare + Street View) per migliorare il modello 3D.
 - Registrata in `TODO.md` come **in attesa**: non avviata finché l'utente non approva il GLB `01_SEDE_CENTRALE/SKETCH_3D/facade_photo_textured.glb` (commit `f1290b4`).
+
+## 2026-11-27 — Quinta fase: rilievo completo 4 vie + satellite (646 viste) e ricostruzione Blender senza foto incollate
+
+- Installati **Blender 4.3.2** e **Chromium 156**.
+- Verificate le piattaforme Street View e Mappe senza registrazione (`08_REPORT/streetview_sources_plan.md`): Google Maps Street View + Satellite, Apple Maps Look Around tramite Lookmap, Mapillary, Esri World Imagery e OpenStreetMap API 0.6.
+- Acquisite e catalogate **646 nuove immagini georeferenziate** percorrendo l'anello completo: Via Ferdinando I d'Aragona (~civ. 100 -> Est) -> Via Ruggiero Vitrani -> Via Libertà -> Via Alfredo Casardi -> ritorno a Via Ferdinando I d'Aragona + viste satellitari delle coperture (`01_SEDE_CENTRALE/RILIEVO_STREETVIEW_SATELLITE/`). Totale `images.csv`: **961 record** (**656 Sede Centrale**).
+- Rimossi tutti i modelli con foto incollate (`facade_photo_textured.*`) e ricostruito da zero in **Blender 4.3.2** (`build_blender_casardi.py`) l'intero complesso scolastico in scala metrica 1:1 (`casardi_sede_centrale.blend`, `.glb`, `.obj`/`.mtl`, 51.960 vertici, 42.299 poligoni, zero texture fotografiche) con 6 render Cycles verificati visivamente.
