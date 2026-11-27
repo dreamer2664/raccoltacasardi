@@ -21,6 +21,7 @@ if not argv:
 
 wanted = argv[0]
 samples = int(argv[1]) if len(argv) > 1 else 0
+res = argv[2] if len(argv) > 2 else ""
 
 views = json.loads((OUT_DIR / "views.json").read_text())
 view = next(v for v in views if v["file"] == wanted)
@@ -34,6 +35,22 @@ cam.data.clip_end = 500.0
 direction = Vector(view["target"]) - Vector(view["pos"])
 cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
+import os
+if os.environ.get("VT"):
+    scene.view_settings.view_transform = os.environ["VT"]
+if os.environ.get("LK"):
+    try:
+        scene.view_settings.look = os.environ["LK"]
+    except Exception:
+        pass
+if os.environ.get("EXP"):
+    scene.view_settings.exposure = float(os.environ["EXP"])
+if os.environ.get("OUT"):
+    view = dict(view); view["file"] = os.environ["OUT"]
+
+if res and "x" in res:
+    _rx, _ry = res.split("x")
+    scene.render.resolution_x, scene.render.resolution_y = int(_rx), int(_ry)
 scene.cycles.samples = samples if samples > 0 else view["samples"]
 scene.render.filepath = str(OUT_DIR / wanted)
 bpy.ops.render.render(write_still=True)

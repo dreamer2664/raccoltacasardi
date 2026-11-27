@@ -270,13 +270,13 @@ def make_mat(name, rgb255, roughness=0.65, metallic=0.0, alpha=1.0,
 
 MATS = {
     # --- Trani stone & plasters (colour + grain read from ALA_01 / ALA_06 / n00047) ---
-    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (228, 221, 208), roughness=0.62, pattern="stone",  tex_scale=9.0,  bump=0.16, var=0.05),
+    "trani_stone":   make_mat("Pietra_Trani_Chiara",     (232, 222, 203), roughness=0.62, pattern="stone",  tex_scale=9.0,  bump=0.16, var=0.05),
     "trani_joint":   make_mat("Pietra_Trani_Fuga",       (204, 198, 185), roughness=0.80, pattern="stone",  tex_scale=13.0, bump=0.22, var=0.06),
     "rustic_base":   make_mat("Zoccolo_Pietra_Bugnata",  (208, 202, 190), roughness=0.86, pattern="bugnato",tex_scale=5.5,  bump=0.25, var=0.07),
-    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (216, 197, 170), roughness=0.74, pattern="plaster",tex_scale=7.0,  bump=0.16, var=0.045),
+    "stucco_main":   make_mat("Intonaco_Crema_Casardi",  (223, 199, 164), roughness=0.74, pattern="plaster",tex_scale=7.0,  bump=0.16, var=0.045),
     "stucco_vitrani":make_mat("Travertino_Est_Vitrani",  (225, 218, 205), roughness=0.72, pattern="stone",  tex_scale=11.0, bump=0.18, var=0.05),
     "stucco_trim":   make_mat("Intonaco_Lesene_Cornici", (232, 223, 207), roughness=0.66, pattern="plaster",tex_scale=10.0, bump=0.10, var=0.035),
-    "cornice_red":   make_mat("Cornicione_Rosso_Granata",( 99,  47,  40), roughness=0.60, pattern="paint",  tex_scale=4.0,  bump=0.05, var=0.05),
+    "cornice_red":   make_mat("Cornicione_Rosso_Granata",(122,  44,  34), roughness=0.60, pattern="paint",  tex_scale=4.0,  bump=0.05, var=0.05),
     "frame_gold":    make_mat("Infissi_Alluminio_Oro",   (176, 162, 126), roughness=0.34, metallic=0.62, pattern="metal", tex_scale=8.0, bump=0.05),
     "frame_dark":    make_mat("Metallo_Scuro_Infissi",   ( 71,  64,  57), roughness=0.40, metallic=0.55, pattern="metal", tex_scale=8.0, bump=0.05),
     "shutter_wood":  make_mat("Tapparelle_Avvolgibili",  (196, 172, 138), roughness=0.66, pattern="wood",   tex_scale=6.0,  bump=0.08),
@@ -288,13 +288,13 @@ MATS = {
     "floor_terrazzo":make_mat("Pavimento_Graniglia",     (206, 199, 186), roughness=0.34, pattern="tiles",  tex_scale=13.0, bump=0.05, var=0.04),
     "floor_parquet": make_mat("Parquet_Palestra_Palco",  (181, 133,  82), roughness=0.42, pattern="wood",   tex_scale=4.0,  bump=0.08),
     "board_slate":   make_mat("Lavagna_Ardesia_Verde",   ( 38,  70,  54), roughness=0.58, pattern="paint",  tex_scale=9.0,  bump=0.04),
-    "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 40,  92, 166), roughness=0.46, pattern="paint",  tex_scale=6.0,  bump=0.04),
+    "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 32,  88, 176), roughness=0.46, pattern="paint",  tex_scale=6.0,  bump=0.04),
     "plaque_yellow": make_mat("Giallo_Corrimano_Targhe", (224, 184,  50), roughness=0.44, pattern="paint",  tex_scale=6.0,  bump=0.03),
     "hoop_orange":   make_mat("Arancione_Anello_Basket", (226,  82,  26), roughness=0.36, metallic=0.45, pattern="metal", tex_scale=6.0, bump=0.03),
     "roof_flat":     make_mat("Copertura_Lastrico_Guaina",(137, 134, 129), roughness=0.90, pattern="gravel", tex_scale=3.2,  bump=0.20, var=0.06),
     "wainscot_pearl":make_mat("Boiserie_Corridoio_Perla",(202, 196, 184), roughness=0.58, pattern="paint",  tex_scale=6.0,  bump=0.04),
     "skirting_dark": make_mat("Battiscopa_Marmo_Scuro",  ( 86,  79,  73), roughness=0.34, pattern="stone",  tex_scale=14.0, bump=0.05),
-    "bike_lane_red": make_mat("Pista_Ciclabile_Rossa",   (152,  62,  54), roughness=0.82, pattern="asphalt",tex_scale=9.0,  bump=0.10, var=0.05),
+    "bike_lane_red": make_mat("Pista_Ciclabile_Rossa",   (158,  58,  46), roughness=0.82, pattern="asphalt",tex_scale=9.0,  bump=0.10, var=0.05),
     "ctx_ochre":     make_mat("Edificio_Contesto_Ocra",  (219, 189, 128), roughness=0.76, pattern="plaster",tex_scale=5.0,  bump=0.14, var=0.05),
     "ctx_cream":     make_mat("Condominio_Contesto_Chiaro",(226, 222, 212), roughness=0.72, pattern="plaster",tex_scale=5.0, bump=0.14, var=0.05),
     "car_silver":    make_mat("Auto_Grigio_Metallizzato",(178, 182, 188), roughness=0.22, metallic=0.72, pattern="metal", tex_scale=4.0, bump=0.02, coat=1.0),
@@ -303,14 +303,14 @@ MATS = {
     "pv_frame":      make_mat("Alluminio_Chiaro",        (203, 207, 211), roughness=0.30, metallic=0.82, pattern="metal", tex_scale=10.0,bump=0.03),
     "paving_light":  make_mat("Pavimentazione_Piazzale", (168, 163, 154), roughness=0.80, pattern="tiles",  tex_scale=1.8,  bump=0.10, var=0.05),
     "asphalt":       make_mat("Asfalto_Strade",          ( 70,  71,  74), roughness=0.90, pattern="asphalt",tex_scale=5.0,  bump=0.14, var=0.06),
-    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 57, 121,  86), roughness=0.72, pattern="paint",  tex_scale=7.0,  bump=0.05),
-    "court_red":     make_mat("Campo_Sportivo_Rosso",    (150,  60,  50), roughness=0.74, pattern="paint",  tex_scale=7.0,  bump=0.05),
+    "court_green":   make_mat("Campo_Sportivo_Verde",    ( 40, 128,  86), roughness=0.72, pattern="paint",  tex_scale=7.0,  bump=0.05),
+    "court_red":     make_mat("Campo_Sportivo_Rosso",    (162,  54,  44), roughness=0.74, pattern="paint",  tex_scale=7.0,  bump=0.05),
     "court_line":    make_mat("Segnaletica_Bianca",      (243, 243, 240), roughness=0.60, pattern="paint",  tex_scale=9.0,  bump=0.03),
-    "hedge_green":   make_mat("Siepi_Prato_Verde",       ( 54,  94,  48), roughness=0.88, pattern="foliage",tex_scale=2.6,  bump=0.30, var=0.10),
-    "pine_foliage":  make_mat("Chioma_Pini_Mediterranei",( 36,  58,  34), roughness=0.86, pattern="foliage",tex_scale=2.0,  bump=0.30, var=0.10),
-    "pine_foliage_b":make_mat("Chioma_Pini_Chiara",      ( 48,  72,  40), roughness=0.86, pattern="foliage",tex_scale=2.4,  bump=0.30, var=0.10),
-    "pine_foliage_c":make_mat("Chioma_Pini_Scura",       ( 28,  47,  29), roughness=0.88, pattern="foliage",tex_scale=1.8,  bump=0.30, var=0.10),
-    "palm_frond":    make_mat("Foglie_Palma_Verde",      ( 56,  86,  38), roughness=0.80, pattern="foliage",tex_scale=3.0,  bump=0.22, var=0.12),
+    "hedge_green":   make_mat("Siepi_Prato_Verde",       ( 52, 104,  44), roughness=0.88, pattern="foliage",tex_scale=2.6,  bump=0.30, var=0.10),
+    "pine_foliage":  make_mat("Chioma_Pini_Mediterranei",( 38,  68,  36), roughness=0.86, pattern="foliage",tex_scale=2.0,  bump=0.30, var=0.10),
+    "pine_foliage_b":make_mat("Chioma_Pini_Chiara",      ( 58,  88,  44), roughness=0.86, pattern="foliage",tex_scale=2.4,  bump=0.30, var=0.10),
+    "pine_foliage_c":make_mat("Chioma_Pini_Scura",       ( 27,  50,  28), roughness=0.88, pattern="foliage",tex_scale=1.8,  bump=0.30, var=0.10),
+    "palm_frond":    make_mat("Foglie_Palma_Verde",      ( 66, 104,  36), roughness=0.80, pattern="foliage",tex_scale=3.0,  bump=0.22, var=0.12),
     "tree_bark":     make_mat("Corteccia_Tronchi",       ( 84,  62,  46), roughness=0.92, pattern="bark",   tex_scale=2.4,  bump=0.30, var=0.10),
     "fence_black":   make_mat("Ferro_Antracite_Grate",   ( 34,  37,  41), roughness=0.42, metallic=0.62, pattern="metal", tex_scale=5.0, bump=0.04),
     "fence_teal":    make_mat("Recinzione_Verde_Sud",    ( 76, 132, 114), roughness=0.48, metallic=0.42, pattern="metal", tex_scale=5.0, bump=0.04),
@@ -328,8 +328,8 @@ MATS = {
     "ctx_window":    make_mat("Finestre_Contesto_Scure", ( 52,  56,  62), roughness=0.18, metallic=0.25, pattern="glass", tex_scale=4.0),
     "balcony_rail":  make_mat("Ringhiere_Balconi",       (156, 160, 164), roughness=0.34, metallic=0.72, pattern="metal", tex_scale=9.0, bump=0.03),
     "soil_dark":     make_mat("Terreno_Aiuole",          ( 84,  70,  54), roughness=0.94, pattern="gravel", tex_scale=6.0,  bump=0.18, var=0.10),
-    "grass_dry":     make_mat("Prato_Aiuole",            ( 92, 118,  58), roughness=0.90, pattern="foliage",tex_scale=3.2,  bump=0.22, var=0.12),
-    "ground_far":    make_mat("Suolo_Urbano_Lontano",   (176, 172, 166), roughness=0.92, pattern="asphalt",tex_scale=0.25, bump=0.06, var=0.06),
+    "grass_dry":     make_mat("Prato_Aiuole",            ( 96, 130,  54), roughness=0.90, pattern="foliage",tex_scale=3.2,  bump=0.22, var=0.12),
+    "ground_far":    make_mat("Suolo_Urbano_Lontano",   (150, 146, 138), roughness=0.92, pattern="asphalt",tex_scale=0.25, bump=0.06, var=0.06),
     "road_patch":    make_mat("Ripresa_Asfalto",         ( 60,  61,  64), roughness=0.88, pattern="asphalt",tex_scale=7.0,  bump=0.12, var=0.07),
 }
 
@@ -2202,7 +2202,7 @@ out_node = _wn.nodes.get("World Output")
 # a soft urban ground tone so high cameras see a continuous horizon instead of a grey slab.
 bg_gnd = _wn.nodes.new("ShaderNodeBackground")
 bg_gnd.location = (bg.location.x, bg.location.y + 220)
-bg_gnd.inputs["Color"].default_value = (0.60, 0.60, 0.585, 1.0)
+bg_gnd.inputs["Color"].default_value = (0.50, 0.505, 0.49, 1.0)
 bg_gnd.inputs["Strength"].default_value = 1.0
 geo_w = _wn.nodes.new("ShaderNodeNewGeometry")
 geo_w.location = (bg.location.x - 620, bg.location.y + 60)
@@ -2219,8 +2219,10 @@ _wn.links.new(sep_w.outputs["Z"], mr_w.inputs["Value"])
 mix_hz = _wn.nodes.new("ShaderNodeMixShader")
 mix_hz.location = (bg.location.x + 120, bg.location.y + 160)
 _wn.links.new(mr_w.outputs["Result"], mix_hz.inputs["Fac"])
-_wn.links.new(bg_gnd.outputs["Background"], mix_hz.inputs[1])
-_wn.links.new(bg.outputs["Background"], mix_hz.inputs[2])
+# NOTE: in a world shader "Incoming" points *towards* the camera, so upward rays have
+# a NEGATIVE Z. Sky must therefore be the fac=0 branch and ground the fac=1 branch.
+_wn.links.new(bg.outputs["Background"], mix_hz.inputs[1])
+_wn.links.new(bg_gnd.outputs["Background"], mix_hz.inputs[2])
 
 _wn.links.new(lp.outputs["Is Camera Ray"], mix_env.inputs["Fac"])
 _wn.links.new(bg_amb.outputs["Background"], mix_env.inputs[1])
@@ -2238,10 +2240,10 @@ sky_tex.sun_elevation = math.radians(SKY_ELEV)
 sky_tex.sun_rotation = math.radians(SKY_AZIM)
 sky_tex.altitude = 40.0
 sky_tex.air_density = 1.0
-sky_tex.dust_density = 0.55
-sky_tex.ozone_density = 1.0
+sky_tex.dust_density = 0.30
+sky_tex.ozone_density = 1.6
 _wn.links.new(sky_tex.outputs["Color"], bg.inputs["Color"])
-bg.inputs["Strength"].default_value = 0.16
+bg.inputs["Strength"].default_value = 0.21
 _wn.links.new(sky_tex.outputs["Color"], bg_amb.inputs["Color"])
 bg_amb.inputs["Strength"].default_value = 0.26
 
@@ -2281,7 +2283,7 @@ for idx_l, (lx, ly, lz, pwr) in enumerate([
     (+30.2,  -6.0, 4.6,  520.0),
 ]):
     pt = bpy.data.lights.new(name=f"IntLight_{idx_l}", type="POINT")
-    pt.energy = pwr * 0.42
+    pt.energy = pwr * 0.55
     pt.color = (1.0, 0.96, 0.89)
     pt.shadow_soft_size = 1.1
     po = bpy.data.objects.new(name=f"IntLight_{idx_l}", object_data=pt)
@@ -2314,12 +2316,12 @@ scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_depth = "8"
 scene.render.film_transparent = False
-scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-try:
-    scene.view_settings.look = "AgX - Medium High Contrast"
-except Exception:
-    pass
-scene.view_settings.exposure = 0.02
+# "Standard" keeps the real material colours (the AgX/Filmic transforms desaturated the
+# whole palette to grey-beige); exposure is calibrated so sunlit travertine still holds.
+scene.view_settings.view_transform = "Standard"
+scene.view_settings.look = "None"
+scene.view_settings.exposure = -0.32
+scene.view_settings.gamma = 1.0
 
 # --- Photographic aerial perspective: depth-driven haze in the compositor ---
 scene.view_layers[0].use_pass_z = True
@@ -2331,16 +2333,16 @@ _rl = _cnt.nodes.new("CompositorNodeRLayers")
 _rl.location = (-600, 0)
 _mapv = _cnt.nodes.new("CompositorNodeMapRange")
 _mapv.location = (-380, -180)
-_mapv.inputs["From Min"].default_value = 55.0
-_mapv.inputs["From Max"].default_value = 520.0
+_mapv.inputs["From Min"].default_value = 120.0
+_mapv.inputs["From Max"].default_value = 900.0
 _mapv.inputs["To Min"].default_value = 0.0
-_mapv.inputs["To Max"].default_value = 0.42
+_mapv.inputs["To Max"].default_value = 0.16
 _cnt.links.new(_rl.outputs["Depth"], _mapv.inputs["Value"])
 # Only geometry inside 540 m gets haze: the sky and the far ground stay untouched.
 _mask = _cnt.nodes.new("CompositorNodeMath")
 _mask.location = (-380, -360)
 _mask.operation = "LESS_THAN"
-_mask.inputs[1].default_value = 540.0
+_mask.inputs[1].default_value = 920.0
 _cnt.links.new(_rl.outputs["Depth"], _mask.inputs[0])
 _fac = _cnt.nodes.new("CompositorNodeMath")
 _fac.location = (-250, -260)
@@ -2351,7 +2353,7 @@ _cnt.links.new(_mask.outputs["Value"], _fac.inputs[1])
 _mixh = _cnt.nodes.new("CompositorNodeMixRGB")
 _mixh.location = (-160, 0)
 _mixh.blend_type = "MIX"
-_mixh.inputs[2].default_value = (0.70, 0.725, 0.755, 1.0)
+_mixh.inputs[2].default_value = (0.62, 0.70, 0.80, 1.0)
 _cnt.links.new(_fac.outputs["Value"], _mixh.inputs[0])
 _cnt.links.new(_rl.outputs["Image"], _mixh.inputs[1])
 _comp = _cnt.nodes.new("CompositorNodeComposite")
