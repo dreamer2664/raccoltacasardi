@@ -1,6 +1,61 @@
-# Stato del lavoro — v7 (modello light 5,45 M + fix cortile)
+# Stato del lavoro — v8 (isolato + passata di realismo)
 
-## Cosa è cambiato
+## Cosa è cambiato (v8)
+
+1. **Isolato: resta solo la scuola.** Nuova variabile `ISOLATED` (default **1**): la
+   sezione 8 del builder («DETAILED URBAN SURROUNDINGS»: isolati vicini, strade, auto in
+   sosta, cassonetti, parcheggi) **non viene più costruita**. Al suo posto un basamento di
+   marciapiede continuo (±52 × ±46 m, lastre con giunti) e una fascia esterna che porta il
+   terreno fino a ±240 m, così l'orizzonte non finisce di netto. Marciapiedi, alberi, aiuole,
+   panchine, paletti e lampioni della scuola restano. Con `ISOLATED=0` si ricostruisce la
+   versione con il contesto urbano.
+2. **Via Libertà rifatta com'è davvero** (vedi il verdetto sotto):
+   * corpo palestra **intonacato bianco**, finestre **senza persiane e senza avvolgibili**
+     (passata di pulizia che rimuove 18.212 facce di legno dal prospetto sud);
+   * via la fascia bianca fuori scala con i 9 lucernari: al suo posto la **gabbia
+     antisfondamento verde** su montanti e maglia davanti alle vetrate del piano terra;
+   * **un solo cancello** carrabile, quello verde a tre ante a ovest (il secondo, nero a est,
+     non esiste);
+   * testata est su Via Libertà **intonacata rosa** (civ. 22); pluviali in **zinco chiaro**
+     e non più in cotto; infissi in **alluminio chiaro** e non più "oro".
+3. **Passata di realismo.**
+   * **Ombreggiatura morbida automatica** (spigoli vivi oltre 38°): cilindri, cornici,
+     pluviali e chiome non sono più sfaccettati — era il difetto che più di tutti faceva
+     leggere il modello come "CG".
+   * **Chiome dei pini** rifatte: 320 ciuffi ellissoidali orientati a caso in tre strati
+     (manto, fascia, ventre scuro) invece di 115 sfere; rami più corti, nascosti dentro la
+     chioma.
+   * **Intonaci con patina** (nuovo pattern `stucco_dirt`: chiazze larghe in scala metrica +
+     grana fine) su tutte le superfici di facciata; **vetri più scuri**; pietra di Trani,
+     bugnato e pavimentazioni invariati.
+   * **Tonemapping AgX "Punchy"** con esposizione +0,55 al posto di Standard: le facciate
+     non "sfondano" più nel bianco e i materiali si leggono.
+   * Corretto lo **z-fighting** del piazzale (basamento complanare a z = 0 → ora a −0,03 m),
+     che rendeva nero il lastricato.
+4. **Viale alberato perimetrale**: 41 pini in aiuole con cordolo sul marciapiede dell'isolato
+   (±57,5 / ±51,5 m), chiome a 320 ciuffi con clamp sul bordo (nessuna "foglia volante"),
+   più 5 masse di nucleo per albero che chiudono i vuoti: è ciò che riempie l'isolato e
+   chiude l'orizzonte ora che il contesto non c'è più.
+5. **Triangoli**: 4.743.638 (scuola) + 1.961.132 (verde, recinzioni, alberi) = **6.704.770**,
+   in linea col budget 5–7,5 M. La versione `LOD=heavy` resta ricostruibile.
+
+## Verdetto sull'obiezione di Via Libertà
+
+**Le due aperture affiancate per piano sulla testata est esistono e sono corrette.**
+`build_facade_strip((+39.4, +34.2), (+28.4, +34.2), n_bays=2)` corrisponde a Via Libertà 22
+(`ALA_11_liberta_est`, h 14,66 m): due finestre alte per piano con cornici, esattamente come
+nel modello. Confermano anche `SV_0286_S3_058_A_front` e `ALA_10_angolo_SE`, dove il
+prospetto SE mostra lesene e coppie di aperture. **Su questo punto l'obiezione non è
+fondata.**
+
+Quello che invece era sbagliato — e ora è corretto — è il **piano terra**: il modello
+apriva portoni e aperture (`door_bay`) su una facciata che nella realtà è **schermata da
+una recinzione verde a pannelli su zoccolo in pietra a spacco**, senza ingressi carrabili
+né portoni; le finestre reali sono **incassate, senza persiane**, con cornici lapidee
+piatte, e il marciapiede corre con **parcheggio in linea** e alberi maturi in aiuole.
+
+
+## Cosa era cambiato (v7 light)
 
 1. **Bug del cortile risolto.** In `furnish_classroom` la chiamata ad
    `add_coffer_ceiling` passava gli argomenti come (x0, y0, x1, y1) mentre la firma è
@@ -34,17 +89,27 @@
   `casardi_sede_centrale_v63_heavy.glb` (46.753.088 byte, 14.742.340 tri) e
   `RENDER_CASARDI_V7_LIGHT.zip` (19.237.514 byte) — tutti verificati con HTTP 206.
 
+## Pubblicato (v8.0)
+
+* release <https://github.com/dreamer2664/raccoltacasardi/releases/tag/v8.0> (id 461859683) con
+  `casardi_sede_centrale_v8_light.glb` (18.138.116 byte, **6.704.770 triangoli**, 69 mesh,
+  Draco) e `RENDER_CASARDI_V8.zip` (32.192.815 byte, 16 render + tavola + README);
+* render consultabili anche in `01_SEDE_CENTRALE/RENDER_2026_V8/`
+  (`render_sheet_v8.jpg` per la tavola di contatto);
+* le release v6.2 (heavy storico, con il bug documentato), v6.3 e v7.0 restano intatte.
+
 ## Numeri
 
-| Versione | Triangoli SCUOLA | Contesto | Totale | GLB Draco |
-|---|---|---|---|---|
-| v6.2 heavy (storico, con difetto) | 29.643.164 | 951.294 | 30.594.458 | 111,4 MB |
-| v6.3 heavy (corretto) | 13.789.518 | 951.822 | 14.741.340 | ~52 MB |
-| **v7 light (consigliato)** | **4.971.026** | **479.930** | **5.450.956** | **21,3 MB** |
+| Versione | Triangoli SCUOLA | Verde/arredo | Totale | GLB Draco | File |
+|---|---|---|---|---|---|
+| v6.2 heavy (archivio, con bug) | — | — | 30.594.458 | 111.431.832 B | — |
+| v6.3 heavy corretto | 13.789.518 | 951.822 | 14.742.340 | 46.753.088 B | — |
+| v7 light | 4.793.086 | 657.870 | 5.450.956 | 21.305.440 B | 82 mesh |
+| **v8 light (attuale)** | **4.743.638** | **1.961.132** | **6.704.770** | **18.138.116 B** | **69 mesh** |
 
----
-
-# Stato del lavoro — v6.2 (renders completati)
+I triangoli sono cresciuti di 1,25 M solo per il **viale alberato perimetrale** (41 pini con
+chioma a 320 ciuffi): l'edificio in sé è invece *calato* di 49 k con la pulizia del legno su
+Via Libertà. Il GLB è più leggero di 3,2 MB perché il contesto urbano non c'è più.
 
 ## Sintesi
 
@@ -102,6 +167,8 @@
 
 ## Note operative
 
+- `ISOLATED=0` ricostruisce la versione **con il contesto urbano** (isolati vicini, strade,
+  auto, cassonetti): la geometria della scuola è la stessa, cambia solo ciò che la circonda.
 - Il workspace deve restare **sotto ~128 MB**: `.blend` (1.009 MB) e `.glb` (111 MB) non
   stanno qui, si rigenerano con
   `SKIP_RENDERS=1 SKIP_EXPORT=1 /opt/bl/blender-4.3.2-linux-x64/blender --background --python build_blender_casardi.py`
