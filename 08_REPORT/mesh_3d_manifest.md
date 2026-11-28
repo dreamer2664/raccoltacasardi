@@ -1,3 +1,18 @@
+# v7 — Modello "light" 5,45 M triangoli (2026-11-28)
+
+| Voce | Valore |
+|---|---|
+| Triangoli **SCUOLA** | **4.971.026** |
+| Triangoli CONTESTO | 479.930 |
+| Totale GLB | **5.450.956** (−82 % rispetto ai 30,59 M della v6.2) |
+| GLB Draco | **21,3 MB** |
+| `.blend` light | ~200 MB (rigenerabile in 65 s) |
+| Render | 16 viste 1280×800 in `01_SEDE_CENTRALE/RENDER_2026_V7/` |
+| Fix | cassettonati delle aule con x/y invertiti → la "rete bianca" che copriva il cortile è stata rimossa; cortile a cielo aperto |
+| Come rigenerare | `LOD=light … --python build_blender_casardi.py` (heavy: `LOD=heavy`, 13.789.518 tri) |
+
+---
+
 # v6.2 — Rendering fotorealistico completato (2026-11-28)
 
 | Voce | Valore |

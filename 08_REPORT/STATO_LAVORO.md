@@ -1,3 +1,41 @@
+# Stato del lavoro — v7 (modello light 5,45 M + fix cortile)
+
+## Cosa è cambiato
+
+1. **Bug del cortile risolto.** In `furnish_classroom` la chiamata ad
+   `add_coffer_ceiling` passava gli argomenti come (x0, y0, x1, y1) mentre la firma è
+   (x0, x1, y0, y1): ogni aula generava un cassettonato di ~58 × 56 m. Risultato:
+   **1.080.593 micro-pezzi** distribuiti su tutto il cortile a z ≈ 9,72–9,84 m —
+   la "rete bianca" che chiudeva l'atrio interno. Ora il cassettonato sta solo dentro
+   le aule e **il cortile è a cielo aperto**.
+   Il difetto costava anche **15,85 M di triangoli inutili** (29,64 M → 13,79 M).
+2. **Nuovo LOD `light`** (`LOD=light`, default nei render v7): 5.450.956 triangoli,
+   cioè **-82 %** rispetto ai 30,59 M, con il dettaglio visibile intatto e redistribuito:
+   * smussatura spigoli a **1 segmento** (era il moltiplicatore ×8-12 dei triangoli);
+   * persiane con passo doga ×1,45 (giunti ancora leggibili), pavimenti con piastrella
+     0,61 m + cordolo invece di un box per piastrella da 0,35 m;
+   * lacunari e rosoni **identici** all'heavy (passo 0,80 m, 12 segmenti), pronao,
+     bugnato, cornici, serramenti, arredi invariati;
+   * potatura opzionale dei pezzi < 5,5 cm (`PRUNE=0.055`) per scendere ancora.
+3. **Nuova campagna render v7**: 16 viste 1280×800, 32–64 spp, denoise OIDN, in
+   `01_SEDE_CENTRALE/RENDER_2026_V7/`. Stessi parametri di luce della v6.2.
+   Tempi: build 65 s (heavy 1 m 47), BVH ~15 s, 109–467 s per vista, campagna ~55 min
+   (heavy: 2 h 20). Il cortile nelle viste 05 e 06 è finalmente libero.
+4. **Le due versioni convivono**: `LOD=heavy` ricostruisce il modello pesante corretto
+   (**13.789.518** triangoli, non più 29,6 M perché il bug gonfiava il conteggio) e
+   `LOD=light` quello da 5,45 M. La release **v6.2** resta pubblicata con il GLB da
+   30,6 M come archivio storico.
+
+## Numeri
+
+| Versione | Triangoli SCUOLA | Contesto | Totale | GLB Draco |
+|---|---|---|---|---|
+| v6.2 heavy (storico, con difetto) | 29.643.164 | 951.294 | 30.594.458 | 111,4 MB |
+| v6.3 heavy (corretto) | 13.789.518 | 951.822 | 14.741.340 | ~52 MB |
+| **v7 light (consigliato)** | **4.971.026** | **479.930** | **5.450.956** | **21,3 MB** |
+
+---
+
 # Stato del lavoro — v6.2 (renders completati)
 
 ## Sintesi

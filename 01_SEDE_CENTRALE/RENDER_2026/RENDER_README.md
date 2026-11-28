@@ -1,3 +1,9 @@
+> **ATTENZIONE — campagna superata.** Queste 16 viste sono state prodotte sul modello
+> v6.2 (30,6 M triangoli) che conteneva un errore di coordinate nei cassettonati: una
+> griglia di 1.080.593 micro-pezzi copriva tutto il cortile a z≈9,9 m (leggibile come
+> "rete bianca"), chiudendo l'atrio. La campagna valida è in
+> `../RENDER_2026_V7/` (modello light corretto, 5.450.956 triangoli).
+
 # Render fotorealistici — Sede Centrale "A. Casardi", Barletta (v6.2)
 
 Suite di **16 viste** prodotta con **Cycles (CPU)** dal modello `casardi_sede_centrale.blend`

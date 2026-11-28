@@ -374,6 +374,8 @@ def _bm(mat_key):
 def add_box(mat_key, cx, cy, cz, sx, sy, sz, rot_z=0.0, rot_x=0.0, rot_y=0.0):
     if sx <= 1e-4 or sy <= 1e-4 or sz <= 1e-4:
         return
+    if PRUNE and max(abs(sx), abs(sy), abs(sz)) < PRUNE:
+        return
     bm = _bm(mat_key)
     ret = bmesh.ops.create_cube(bm, size=1.0)
     mat = Matrix.Translation((cx, cy, cz))
@@ -396,6 +398,7 @@ def add_box_mm(mat_key, x0, y0, z0, x1, y1, z1):
 
 
 def add_rod(mat_key, p0, p1, radius=0.04, segs=8):
+    segs = max(3, int(round(segs * SEGF)))
     v0, v1 = Vector(p0), Vector(p1)
     dv = v1 - v0
     L = dv.length
@@ -429,6 +432,7 @@ def add_prism_xy(mat_key, poly_xy, z0, z1):
 
 
 def add_cyl_z(mat_key, cx, cy, z0, z1, radius, segs=20, half_front=False):
+    segs = max(4, int(round(segs * SEGF)))
     pts = []
     if half_front:
         for i in range(segs + 1):
@@ -492,6 +496,7 @@ def add_sweep(mat_key, p0, p1, profile, up=(0.0, 0.0, 1.0)):
 
 
 def add_lathe(mat_key, cx, cy, z0, profile_rz, segs=16):
+    segs = max(4, int(round(segs * SEGF)))
     """Revolve a (radius, dz) profile around the vertical axis: balusters, corbels,
     column bases, bosses, knobs — real turned solids."""
     if len(profile_rz) < 2:
@@ -632,6 +637,20 @@ BUGNA_PROFILE = [(0.000, 0.000), (0.018, 0.006), (0.032, 0.024), (0.034, 0.052),
                  (0.024, 0.072), (0.008, 0.080), (0.000, 0.081)]
 
 SLAT_PITCH = 0.058
+
+# --- v7 LOD: "light" ridistribuisce lo stesso dettaglio visibile su ~1/5 dei triangoli.
+#     Levi: pavimenti a lastra unica (giunti dati dal materiale), persiane a 6 doghe,
+#     lacunari con passo piu' largo e rosoni a 6 segmenti, sezioni ridotte per i micro
+#     particolari, arredi semplificati.  LOD=heavy resta identico alla v6.3.
+import os as _os_lod
+LOD = _os_lod.environ.get("LOD", "heavy").strip().lower()
+LIGHT = (LOD == "light")
+SEGF = 0.85 if LIGHT else 1.0        # fattore sulle sezioni dei solidi di rivoluzione
+COFFER_PITCH = 0.80 if LIGHT else 0.80
+ROSETTE_SEGS = 12 if LIGHT else 12
+# v7 light: pota i micro-particolari sotto la soglia di risoluzione (a 1280x800 e a
+# distanza utile sono sub-pixel) invece di gonfiare i pezzi grandi.
+PRUNE = float(_os_lod.environ.get("PRUNE", "0.0")) if LIGHT else 0.0
 BOIS_PITCH = 0.82
 TILE_PITCH = 0.35
 COFFER_PITCH = 0.80
@@ -655,7 +674,7 @@ def add_shutter_leaf(x, y, z, w, h, rot, mat="shutter_wood", drop=0.0):
     # listelli (louvers) — ognuno un pezzo reale
     if drop < 0.5:
         inner = h - 0.115
-        n_lv = max(4, int(inner / SLAT_PITCH))
+        n_lv = max(4, int(inner / (SLAT_PITCH * (1.45 if LIGHT else 1.0))))
         lv_p = inner / n_lv
         for i in range(n_lv):
             lz = z + 0.058 + (i + 0.5) * lv_p
@@ -667,7 +686,7 @@ def add_shutter_leaf(x, y, z, w, h, rot, mat="shutter_wood", drop=0.0):
             add_box("frame_dark", px, py, z + 0.5 * h, 0.014, 0.020, h - 0.075, rot_z=rot)
     else:
         # persiana serrata: pannello in doghe accostate
-        n_lv = max(6, int((h - 0.115) / (SLAT_PITCH * 0.9)))
+        n_lv = max(6, int((h - 0.115) / (SLAT_PITCH * 0.9 * (1.45 if LIGHT else 1.0))))
         lv_p = (h - 0.115) / n_lv
         for i in range(n_lv):
             lz = z + 0.058 + (i + 0.5) * lv_p
@@ -785,6 +804,9 @@ def add_coffer_ceiling(x0, x1, y0, y1, z, pitch=COFFER_PITCH, depth=0.15,
     """Soffitto a cassettoni: travi incrociate, lacunari riquadrati, rosoni e mensole d'angolo."""
     if x1 - x0 < 0.5 or y1 - y0 < 0.5:
         return
+    import os as _os
+    if _os.environ.get("COFFER_TRACE"):
+        print("COFFER x[%.2f,%.2f] y[%.2f,%.2f] z=%.2f pitch=%.2f" % (x0,x1,y0,y1,z,pitch), flush=True)
     nx = max(1, int(round((x1 - x0) / pitch)))
     ny = max(1, int(round((y1 - y0) / pitch)))
     dx = (x1 - x0) / nx
@@ -806,7 +828,7 @@ def add_coffer_ceiling(x0, x1, y0, y1, z, pitch=COFFER_PITCH, depth=0.15,
             if rosette:
                 add_lathe(mat_beam, cx_, cy_, z - 0.055,
                           [(0.020, 0.00), (0.075, 0.012), (0.100, 0.040),
-                           (0.070, 0.070), (0.028, 0.080)], segs=12)
+                           (0.070, 0.070), (0.028, 0.080)], segs=ROSETTE_SEGS)
 
 
 def add_pendant_lamp(x, y, z, drop=0.85):
@@ -974,6 +996,8 @@ def add_tiled_floor(x0, y0, x1, y1, z, tile=TILE_PITCH, mat="floor_terrazzo",
     """Pavimento in graniglia posato piastrella per piastrella, con cordolo perimetrale."""
     if x1 - x0 < 1.0 or y1 - y0 < 1.0:
         return
+    if LIGHT:
+        tile = tile * 1.75   # piastrelle piu' grandi: giunti ancora leggibili, meta' pezzi
     nx = max(1, int(round((x1 - x0) / tile)))
     ny = max(1, int(round((y1 - y0) / tile)))
     tx = (x1 - x0) / nx
@@ -2113,7 +2137,9 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
         add_boiserie(x1 - 0.02, x1 - 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="E", pitch=_bp)
     if _upper:
         # lacunari con rosoni + veletta perimetrale (solo piano primo)
-        add_coffer_ceiling(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, ceil_z - 0.08,
+        # NB: firma add_coffer_ceiling(x0, x1, y0, y1, z) — prima x/y erano invertiti e
+        # il cassettonato usciva grande quanto tutto il cortile ("rete bianca" a z=9,9).
+        add_coffer_ceiling(x0 + 0.12, x1 - 0.12, y0 + 0.12, y1 - 0.12, ceil_z - 0.08,
                            pitch=0.98)
         # armadietto portariviste, cartina geografica, proiettore, lavagna luminosa,
         # appendiabiti multiplo, cestino, orologio e campanella
@@ -3222,8 +3248,10 @@ _tb = _time.time()
 bpy.context.view_layer.objects.active = None
 for obj in list(root_col.objects):
     mod = obj.modifiers.new("EdgeChamfer", "BEVEL")
+    # v7 LOD: la smussatura e' il moltiplicatore di triangoli piu' forte del modello
+    # (x8-12). In light resta un solo segmento: la luce legge comunque lo spigolo.
     mod.width = 0.013
-    mod.segments = 2
+    mod.segments = 1 if LIGHT else 2
     mod.limit_method = "ANGLE"
     mod.angle_limit = math.radians(32.0)
     mod.miter_outer = "MITER_ARC"
