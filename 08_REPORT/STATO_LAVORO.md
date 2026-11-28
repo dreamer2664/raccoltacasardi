@@ -37,6 +37,14 @@
    (~4–11 min), suite completa ~2 h 20 su CPU. Tavola di contatto in
    `01_SEDE_CENTRALE/RENDER_2026/render_sheet.jpg`.
 
+## Pubblicato (v6.2)
+
+* commit `c73d5e5` su `main`;
+* release <https://github.com/dreamer2664/raccoltacasardi/releases/tag/v6.2> con
+  `casardi_sede_centrale_v6.glb` (111.431.832 byte, 30.594.986 triangoli, Draco) e
+  `RENDER_CASARDI_SEDE_CENTRALE_v6.2.zip` (19.700.583 byte) — entrambi verificati con
+  richiesta HTTP 206 a range.
+
 ## Da fare (prossimo giro, se serve)
 
 - Materiali: le pietre e gli intonaci sono ancora procedurali a bassa frequenza; per un
