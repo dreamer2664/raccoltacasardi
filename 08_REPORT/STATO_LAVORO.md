@@ -26,6 +26,14 @@
    `LOD=light` quello da 5,45 M. La release **v6.2** resta pubblicata con il GLB da
    30,6 M come archivio storico.
 
+## Pubblicato (v7.0)
+
+* commit `1e79451` su `main`;
+* release <https://github.com/dreamer2664/raccoltacasardi/releases/tag/v7.0> con
+  `casardi_sede_centrale_v7_light.glb` (21.305.440 byte, 5.450.956 tri),
+  `casardi_sede_centrale_v63_heavy.glb` (46.753.088 byte, 14.742.340 tri) e
+  `RENDER_CASARDI_V7_LIGHT.zip` (19.237.514 byte) — tutti verificati con HTTP 206.
+
 ## Numeri
 
 | Versione | Triangoli SCUOLA | Contesto | Totale | GLB Draco |
