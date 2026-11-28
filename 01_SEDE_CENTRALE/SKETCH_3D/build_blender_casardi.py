@@ -296,6 +296,7 @@ MATS = {
     "desk_blue":     make_mat("Blu_Tavoli_Bacheche",     ( 32,  88, 176), roughness=0.46, pattern="paint",  tex_scale=6.0,  bump=0.04),
     "plaque_yellow": make_mat("Giallo_Corrimano_Targhe", (224, 184,  50), roughness=0.44, pattern="paint",  tex_scale=6.0,  bump=0.03),
     "hoop_orange":   make_mat("Arancione_Anello_Basket", (226,  82,  26), roughness=0.36, metallic=0.45, pattern="metal", tex_scale=6.0, bump=0.03),
+    "terracotta_pot": make_mat("Cotto_Comignoli",        (176,  96,  62), roughness=0.78, pattern="stone", tex_scale=11.0, bump=0.14, var=0.06),
     "roof_flat":     make_mat("Copertura_Lastrico_Guaina",(137, 134, 129), roughness=0.90, pattern="gravel", tex_scale=3.2,  bump=0.20, var=0.06),
     "wainscot_pearl":make_mat("Boiserie_Corridoio_Perla",(202, 196, 184), roughness=0.58, pattern="paint",  tex_scale=6.0,  bump=0.04),
     "skirting_dark": make_mat("Battiscopa_Marmo_Scuro",  ( 86,  79,  73), roughness=0.34, pattern="stone",  tex_scale=14.0, bump=0.05),
@@ -600,9 +601,318 @@ def add_ashlar_run(mat_key, p0, p1, out_n, profile, block=0.62, gap=0.014):
 # ---------------------------------------------------------------------------
 # Realistic Window Assembly (Double-Profile Frames, Shutters, Grilles, Real Glass!)
 # ---------------------------------------------------------------------------
+
+# ===========================================================================
+# v6 DETAIL HELPERS — real, individual pieces (persiane, bugnato, capitelli,
+# lanterne, camini, pluviali, cassettoni, plafoniere, porte, zoccolature,
+# spalliere, pavimenti piastrella per piastrella).
+# ===========================================================================
+SLAT_PROFILE = [(-0.014, -0.011), (0.014, -0.011), (0.014, 0.011), (-0.014, 0.011)]
+BUGNA_PROFILE = [(0.000, 0.000), (0.018, 0.006), (0.032, 0.024), (0.034, 0.052),
+                 (0.024, 0.072), (0.008, 0.080), (0.000, 0.081)]
+
+SLAT_PITCH = 0.042
+BOIS_PITCH = 0.82
+TILE_PITCH = 0.35
+COFFER_PITCH = 0.80
+
+
+def add_shutter_leaf(x, y, z, w, h, rot, mat="shutter_wood", drop=0.0):
+    """Una vera anta a persiana: telaio (2 montanti + 3 traversi), listelli inclinati
+    a passo reale, cerniere, catenaccio, maniglia. `drop` chiude la persiana."""
+    ca, sa = math.cos(rot), math.sin(rot)
+
+    def P(u, v):
+        return (x + u * ca - v * sa, y + u * sa + v * ca)
+
+    # telaio perimetrale
+    for s_ in (-1.0, 1.0):
+        px, py = P(s_ * (0.5 * w - 0.030), 0.006)
+        add_box(mat, px, py, z + 0.5 * h, 0.060, 0.038, h, rot_z=rot)
+    for fz in (0.030, 0.50 * h, h - 0.030):
+        px, py = P(0.0, 0.006)
+        add_box(mat, px, py, z + fz, w - 0.055, 0.036, 0.052, rot_z=rot)
+    # listelli (louvers) — ognuno un pezzo reale
+    if drop < 0.5:
+        inner = h - 0.115
+        n_lv = max(4, int(inner / SLAT_PITCH))
+        lv_p = inner / n_lv
+        for i in range(n_lv):
+            lz = z + 0.058 + (i + 0.5) * lv_p
+            px, py = P(0.0, 0.004)
+            add_box(mat, px, py, lz, w - 0.070, 0.030, lv_p * 0.72, rot_z=rot)
+        # profilo ferma-listelli sui montanti
+        for s_ in (-1.0, 1.0):
+            px, py = P(s_ * (0.5 * w - 0.052), 0.012)
+            add_box("frame_dark", px, py, z + 0.5 * h, 0.014, 0.020, h - 0.075, rot_z=rot)
+    else:
+        # persiana serrata: pannello in doghe accostate
+        n_lv = max(6, int((h - 0.115) / (SLAT_PITCH * 0.9)))
+        lv_p = (h - 0.115) / n_lv
+        for i in range(n_lv):
+            lz = z + 0.058 + (i + 0.5) * lv_p
+            px, py = P(0.0, 0.010)
+            add_box(mat, px, py, lz, w - 0.062, 0.026, lv_p * 0.94, rot_z=rot)
+    # cerniere lato cardine
+    for hz in (z + 0.10, z + 0.5 * h, z + h - 0.10):
+        px, py = P(-0.5 * w + 0.012, 0.020)
+        add_cyl_z("frame_dark", px, py, hz - 0.045, hz + 0.045, 0.010, segs=8)
+    # catenaccio + maniglia + staffa
+    px, py = P(0.5 * w - 0.070, 0.026)
+    add_box("frame_dark", px, py, z + 0.52 * h, 0.012, 0.014, 0.26, rot_z=rot)
+    add_box("frame_dark", px, py, z + 0.60 * h, 0.030, 0.024, 0.030, rot_z=rot)
+    px, py = P(0.5 * w - 0.070, 0.040)
+    add_cyl_z("frame_gold", px, py, z + 0.52 * h - 0.008, z + 0.52 * h + 0.008, 0.022, segs=8)
+
+
+def add_bugnato_cladding(x0, y0, x1, y1, z0, z1, out_n=(0.0, -1.0), block=0.55, row=0.32):
+    """Conci bugnati a cuscino su un tratto di parete (zoccolo/piedritti)."""
+    L = math.hypot(x1 - x0, y1 - y0)
+    if L < 0.4 or z1 - z0 < 0.2:
+        return
+    tx, ty = (x1 - x0) / L, (y1 - y0) / L
+    n_rows = max(1, int((z1 - z0) / row))
+    dz = (z1 - z0) / n_rows
+    n_blk = max(1, int(L / block))
+    db = L / n_blk
+    for j in range(n_rows):
+        zc = z0 + (j + 0.5) * dz
+        for i in range(n_blk):
+            uc = (i + 0.5) * db
+            add_sweep("trani_stone",
+                      (x0 + (uc - 0.5 * db + 0.012) * tx, y0 + (uc - 0.5 * db + 0.012) * ty, zc),
+                      (x0 + (uc + 0.5 * db - 0.012) * tx, y0 + (uc + 0.5 * db - 0.012) * ty, zc),
+                      [(u, v) for (u, v) in BUGNA_PROFILE])
+
+
+def add_corinthian_capital(cx, cy, z, w, mat_key="stucco_trim", base_mat="trani_stone"):
+    """Capitello corinzio: astragalo, doppia corona di foglie d'acanto, volute, abaco."""
+    add_cyl_z(base_mat, cx, cy, z - 0.10, z, 0.5 * w + 0.045, segs=24)
+    add_lathe(base_mat, cx, cy, z, [(0.5 * w + 0.055, 0.00), (0.5 * w + 0.070, 0.03),
+                                    (0.5 * w + 0.055, 0.06)], segs=24)
+    for ring, (rr, zz, nn) in enumerate(((0.5 * w + 0.050, 0.09, 8), (0.5 * w + 0.062, 0.20, 8))):
+        for k in range(nn):
+            ang = 2.0 * math.pi * k / nn + ring * math.pi / nn
+            lx = cx + (rr - 0.03) * math.cos(ang)
+            ly = cy + (rr - 0.03) * math.sin(ang)
+            add_box(mat_key, lx, ly, z + zz, 0.085, 0.085, 0.155, rot_z=ang)
+            add_lathe(mat_key, lx, ly, z + zz - 0.06, [(0.055, 0.0), (0.070, 0.03),
+                                                       (0.040, 0.07), (0.012, 0.09)], segs=10)
+    for s_ in (-1.0, 1.0):
+        vx = cx + s_ * (0.5 * w + 0.020)
+        add_cyl_z(mat_key, vx, cy - (0.5 * w + 0.02), z + 0.22, z + 0.34, 0.055, segs=12)
+        add_cyl_z(mat_key, vx, cy + (0.5 * w + 0.02), z + 0.22, z + 0.34, 0.055, segs=12)
+    add_box(mat_key, cx, cy, z + 0.42, w + 0.16, w + 0.16, 0.085)
+    add_box(base_mat, cx, cy, z + 0.475, w + 0.20, w + 0.20, 0.030)
+
+
+def add_wall_lantern(x, y, z, rot=0.0, mat="fence_black"):
+    """Lanterna a muro in ferro e vetro, braccio a volute, cappello e gocciolatoio."""
+    ca, sa = math.cos(rot), math.sin(rot)
+
+    def P(u, v, w_):
+        return (x + u * ca - v * sa, y + u * sa + v * ca, z + w_)
+
+    add_box(mat, *P(0.0, 0.0, 0.0), 0.22, 0.10, 0.22, rot_z=rot)
+    px, py, pz = P(0.30, 0.0, 0.0)
+    add_rod(mat, (x, y, z), (px, py, pz), radius=0.022, segs=6)
+    add_lathe(mat, *P(0.36, 0.0, 0.0)[:2], z - 0.06, [(0.11, 0.0), (0.13, 0.02),
+                                                     (0.10, 0.06), (0.06, 0.10)], segs=12)
+    bx, by, bz = P(0.36, 0.0, -0.02)
+    for k in range(4):
+        ang = math.pi * 0.25 + k * math.pi * 0.5
+        add_box("glass_clear", bx + 0.10 * math.cos(ang + rot), by + 0.10 * math.sin(ang + rot),
+                bz - 0.16, 0.16, 0.008, 0.28, rot_z=rot + ang)
+    for k in range(4):
+        ang = math.pi * 0.25 + k * math.pi * 0.5
+        add_box(mat, bx + 0.104 * math.cos(ang + rot), by + 0.104 * math.sin(ang + rot),
+                bz - 0.16, 0.016, 0.016, 0.30, rot_z=rot + ang)
+    add_box(mat, bx, by, bz - 0.31, 0.20, 0.20, 0.02, rot_z=rot)
+    add_lathe(mat, bx, by, bz + 0.02, [(0.02, 0.0), (0.13, 0.02), (0.15, 0.08),
+                                       (0.03, 0.11)], segs=12)
+    add_box("sign_white", bx, by - 0.0, bz - 0.17, 0.09, 0.09, 0.20)
+
+
+def add_chimney_stack(x, y, z, h=1.35, n_pots=3, rot=0.0):
+    """Camino in muratura: fusto, cornice a guscia, comignoli in cotto, parafulmine."""
+    add_box("stucco_main", x, y, z + 0.5 * h, 0.52, 0.52, h, rot_z=rot)
+    add_box("terracotta_pot", x, y, z + h + 0.03, 0.62, 0.62, 0.07, rot_z=rot)
+    add_box("trani_stone", x, y, z + h + 0.09, 0.58, 0.58, 0.05, rot_z=rot)
+    for k in range(n_pots):
+        off = (k - 0.5 * (n_pots - 1)) * 0.17
+        px = x + off * math.cos(rot)
+        py = y + off * math.sin(rot)
+        add_lathe("terracotta_pot", px, py, z + h + 0.12,
+                  [(0.055, 0.0), (0.062, 0.04), (0.070, 0.10), (0.078, 0.18),
+                   (0.090, 0.24), (0.090, 0.26)], segs=14)
+    add_rod("fence_black", (x, y, z + h + 0.14), (x, y, z + h + 0.95), radius=0.012, segs=6)
+    add_box("fence_black", x, y, z + h + 0.30, 0.14, 0.02, 0.02)
+
+
+def add_roof_drain(x, y, z_top, z_bot, mat="terracotta_pot"):
+    """Pluviale con bicchiere, collarini, staffe e scarico a terra."""
+    h = z_top - z_bot
+    add_cyl_z(mat, x, y, z_bot, z_top, 0.055, segs=12)
+    n_c = max(2, int(h / 1.15))
+    for k in range(n_c):
+        add_cyl_z(mat, x, y, z_bot + k * (h / n_c) + 0.05, z_bot + k * (h / n_c) + 0.13, 0.066, segs=12)
+        add_box("fence_black", x, y, z_bot + k * (h / n_c) + 0.09, 0.14, 0.02, 0.03)
+    add_lathe(mat, x, y, z_bot - 0.30, [(0.14, 0.0), (0.11, 0.10), (0.075, 0.24), (0.060, 0.30)], segs=12)
+
+
+def add_coffer_ceiling(x0, x1, y0, y1, z, pitch=COFFER_PITCH, depth=0.15,
+                       mat_beam="stucco_trim", mat_panel="sign_white", rosette=True):
+    """Soffitto a cassettoni: travi incrociate, lacunari riquadrati, rosoni e mensole d'angolo."""
+    if x1 - x0 < 0.5 or y1 - y0 < 0.5:
+        return
+    nx = max(1, int(round((x1 - x0) / pitch)))
+    ny = max(1, int(round((y1 - y0) / pitch)))
+    dx = (x1 - x0) / nx
+    dy = (y1 - y0) / ny
+    for i in range(nx + 1):
+        add_box(mat_beam, x0 + i * dx, 0.5 * (y0 + y1), z - 0.5 * depth, 0.085, y1 - y0, depth)
+    for j in range(ny + 1):
+        add_box(mat_beam, 0.5 * (x0 + x1), y0 + j * dy, z - 0.5 * depth + 0.004,
+                x1 - x0, 0.085, depth)
+    for i in range(nx):
+        for j in range(ny):
+            cx_ = x0 + (i + 0.5) * dx
+            cy_ = y0 + (j + 0.5) * dy
+            add_box(mat_panel, cx_, cy_, z - 0.006, dx - 0.10, dy - 0.10, 0.03)
+            for sx in (-1.0, 1.0):
+                for sy in (-1.0, 1.0):
+                    add_box(mat_beam, cx_ + sx * (0.5 * dx - 0.075), cy_ + sy * (0.5 * dy - 0.075),
+                            z - 0.055, 0.075, 0.075, 0.10)
+            if rosette:
+                add_lathe(mat_beam, cx_, cy_, z - 0.055,
+                          [(0.020, 0.00), (0.075, 0.012), (0.100, 0.040),
+                           (0.070, 0.070), (0.028, 0.080)], segs=12)
+
+
+def add_pendant_lamp(x, y, z, drop=0.85):
+    """Plafoniera a sospensione: rosone, asta, catena, diffusore in vetro e paralume smaltato."""
+    add_cyl_z("stucco_trim", x, y, z - 0.03, z, 0.075, segs=12)
+    add_rod("frame_dark", (x, y, z - 0.03), (x, y, z - drop), radius=0.010, segs=6)
+    n_links = 5
+    for k in range(n_links):
+        add_cyl_z("frame_dark", x, y, z - 0.10 - k * 0.06, z - 0.08 - k * 0.06, 0.020, segs=6)
+    add_lathe("sign_white", x, y, z - drop - 0.16, [(0.03, 0.0), (0.16, 0.02), (0.30, 0.10),
+                                                    (0.34, 0.20), (0.30, 0.22)], segs=20)
+    add_cyl_z("glass_clear", x, y, z - drop - 0.13, z - drop - 0.02, 0.11, segs=14)
+    add_cyl_z("frame_gold", x, y, z - drop - 0.015, z - drop, 0.115, segs=14)
+
+
+def add_panelled_door(x, y, z, rot=0.0, w=1.10, h=2.30, open_angle=0.0, glass=False,
+                      mat="wood_portal"):
+    """Porta a pannelli: telaio, 4 specchi, maniglia, cerniere; anta aperta di open_angle."""
+    ca, sa = math.cos(rot), math.sin(rot)
+    # telaio fisso nel vano
+    for s_ in (-1.0, 1.0):
+        add_box(mat, x + s_ * (0.5 * w + 0.045) * ca, y + s_ * (0.5 * w + 0.045) * sa,
+                z + 0.5 * (h + 0.05), 0.09, 0.14, h + 0.05, rot_z=rot)
+    add_box(mat, x, y, z + h + 0.045, w + 0.18, 0.14, 0.09, rot_z=rot)
+    # anta ruotata di open_angle attorno al cardine di sinistra
+    a = rot + open_angle
+    aca, asa = math.cos(a), math.sin(a)
+    hx = x - 0.5 * w * ca
+    hy = y - 0.5 * w * sa
+
+    def D(u, v, zz, sx, sy, sz):
+        add_box(mat if v == 0 else ("glass_clear" if glass else mat),
+                hx + u * aca - v * asa, hy + u * asa + v * aca, z + zz, sx, sy, sz, rot_z=a)
+
+    for s_ in (0.045, w - 0.045):
+        D(s_, 0.0, 0.5 * h, 0.075, 0.045, h)
+    for zz in (0.035, 0.5 * h, h - 0.035):
+        D(0.5 * w, 0.0, zz, w - 0.02, 0.045, 0.065)
+    if not glass:
+        for (u0, u1, z0_, z1_) in ((0.10, 0.48, 0.12, 0.24), (0.10, 0.48, 0.30, 0.56),
+                                   (0.62, 0.98, 0.12, 0.24), (0.62, 0.98, 0.30, 0.56)):
+            D(0.5 * (u0 + u1), 0.018, 0.5 * (z0_ + z1_), u1 - u0, 0.020, z1_ - z0_)
+            D(0.5 * (u0 + u1), 0.026, z1_ + 0.012, u1 - u0 + 0.04, 0.014, 0.024)
+    else:
+        D(0.5 * w, 0.0, 0.52 * h, w - 0.12, 0.012, 0.62 * h)
+    D(w - 0.10, 0.045, 1.02, 0.10, 0.055, 0.045)
+    D(w - 0.10, 0.020, 1.02, 0.035, 0.060, 0.035)
+    for zz in (0.20, 0.5 * h, h - 0.20):
+        add_cyl_z("frame_gold", hx + 0.02 * aca, hy + 0.02 * asa, z + zz - 0.05, z + zz + 0.05,
+                  0.012, segs=8)
+
+
+def add_boiserie(x0, x1, y0, y1, z, face="S", pitch=BOIS_PITCH, hgt=1.02,
+                 mat="wood_warm", rail_mat="wood_portal"):
+    """Zoccolatura a pannelli (boiserie) con fascia, cornice e pannello riquadrato."""
+    if face in ("S", "N"):
+        run = x1 - x0
+        if run < 0.6:
+            return
+        n = max(1, int(run / pitch))
+        step = run / n
+        yw = y0 if face == "S" else y1
+        nv = +1.0 if face == "S" else -1.0
+        for i in range(n):
+            xc = x0 + (i + 0.5) * step
+            add_box(mat, xc, yw + nv * 0.020, z + 0.5 * hgt, step - 0.06, 0.040, hgt)
+            add_box(mat, xc, yw + nv * 0.028, z + 0.5 * hgt, step - 0.22, 0.028, hgt - 0.26)
+            add_box(rail_mat, xc, yw + nv * 0.034, z + hgt - 0.045, step - 0.06, 0.036, 0.045)
+            add_box(rail_mat, xc, yw + nv * 0.034, z + 0.075, step - 0.06, 0.036, 0.075)
+            add_box(rail_mat, xc - 0.5 * step + 0.045, yw + nv * 0.034, z + 0.5 * hgt, 0.055, 0.036, hgt - 0.10)
+            add_box(rail_mat, xc + 0.5 * step - 0.045, yw + nv * 0.034, z + 0.5 * hgt, 0.055, 0.036, hgt - 0.10)
+            add_box(rail_mat, xc, yw + nv * 0.045, z + hgt - 0.085, step - 0.16, 0.018, 0.020)
+    else:
+        run = y1 - y0
+        if run < 0.6:
+            return
+        n = max(1, int(run / pitch))
+        step = run / n
+        xw = x0 if face == "W" else x1
+        nu = +1.0 if face == "W" else -1.0
+        for i in range(n):
+            yc = y0 + (i + 0.5) * step
+            add_box(mat, xw + nu * 0.020, yc, z + 0.5 * hgt, 0.040, step - 0.06, hgt)
+            add_box(mat, xw + nu * 0.028, yc, z + 0.5 * hgt, 0.028, step - 0.22, hgt - 0.26)
+            add_box(rail_mat, xw + nu * 0.034, yc, z + hgt - 0.045, 0.036, step - 0.06, 0.045)
+            add_box(rail_mat, xw + nu * 0.034, yc, z + 0.075, 0.036, step - 0.06, 0.075)
+            add_box(rail_mat, xw + nu * 0.034, yc - 0.5 * step + 0.045, z + 0.5 * hgt, 0.036, 0.055, hgt - 0.10)
+            add_box(rail_mat, xw + nu * 0.034, yc + 0.5 * step - 0.045, z + 0.5 * hgt, 0.036, 0.055, hgt - 0.10)
+            add_box(rail_mat, xw + nu * 0.045, yc, z + hgt - 0.085, 0.018, step - 0.16, 0.020)
+
+
+def add_wall_bars(x, y, z, rot=0.0, n_bars=11, w=2.60, h=2.55):
+    """Spalliera svedese: montanti, traverse in faggio a passo regolare, staffe a muro."""
+    ca, sa = math.cos(rot), math.sin(rot)
+    for s_ in (-1.0, 1.0):
+        add_box("wood_warm", x + s_ * 0.5 * w * ca, y + s_ * 0.5 * w * sa, z + 0.5 * h,
+                0.09, 0.09, h, rot_z=rot)
+    step = (h - 0.24) / (n_bars - 1)
+    for i in range(n_bars):
+        add_cyl_z("wood_warm", x, y, z + 0.16 + i * step, z + 0.16 + i * step + 0.045,
+                  0.5 * w, segs=8)
+        add_box("wood_warm", x, y, z + 0.16 + i * step + 0.022, w, 0.045, 0.045, rot_z=rot)
+    for zz in (0.10, 0.6 * h, h - 0.12):
+        add_box("fence_black", x, y, z + zz, w + 0.10, 0.03, 0.05, rot_z=rot)
+
+
+def add_tiled_floor(x0, y0, x1, y1, z, tile=TILE_PITCH, mat="floor_terrazzo",
+                    border_mat="skirting_dark"):
+    """Pavimento in graniglia posato piastrella per piastrella, con cordolo perimetrale."""
+    if x1 - x0 < 1.0 or y1 - y0 < 1.0:
+        return
+    nx = max(1, int(round((x1 - x0) / tile)))
+    ny = max(1, int(round((y1 - y0) / tile)))
+    tx = (x1 - x0) / nx
+    ty = (y1 - y0) / ny
+    for i in range(nx):
+        for j in range(ny):
+            m_ = border_mat if (i == 0 or j == 0 or i == nx - 1 or j == ny - 1) else mat
+            add_box(m_, x0 + (i + 0.5) * tx, y0 + (j + 0.5) * ty, z + 0.005,
+                    tx - 0.006, ty - 0.006, 0.010)
+
+
 def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
                           wall_depth=0.40, mullion_cols=3, shutter_drop=0.0,
-                          has_grille=False, blind=False, frame_mat="frame_gold"):
+                          has_grille=False, blind=False, frame_mat="frame_gold",
+                          persiana=0.0, persiana_drop=0.0):
     """True open window spanning the full wall thickness so interior rooms are visible through real glass!"""
     tx, ty = tangent_xy
     nx, ny = normal_xy
@@ -769,6 +1079,23 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
     gx, gy = wpt(0.0, fv - 0.02)
     add_box("glass_clear", gx, gy, zc, w - 0.08, 0.014, h - 0.08, rot_z=rot_z)
 
+    # 8. v6 — persiane in legno: due ante reali, aperte contro la facciata o serrate,
+    #    con telaio, listelli, cerniere, catenacci e maniglie.
+    if persiana > 0.5:
+        _hw = 0.5 * w
+        for _ls in (-1.0, +1.0):
+            _hx, _hy = wpt(_ls * (_hw + 0.012), fv + 0.075)
+            if persiana_drop > 0.35:
+                add_shutter_leaf(_hx, _hy, z0 + 0.02, w - 0.035, h - 0.03,
+                                 rot_z, drop=1.0)
+            else:
+                # anta aperta a ~165 gradi: appoggiata alla facciata accanto al vano
+                add_shutter_leaf(_hx, _hy, z0 + 0.02, w - 0.035, h - 0.03,
+                                 rot_z + _ls * math.radians(96.0))
+                for _bz in (z0 + 0.12, z0 + h - 0.12):
+                    _bx, _by = wpt(_ls * (_hw + 0.012), fv + 0.09)
+                    add_box("frame_dark", _bx, _by, _bz, 0.035, 0.030, 0.10, rot_z=rot_z)
+
 
 # ---------------------------------------------------------------------------
 # Parametric Multi-Bay Facade Strip with Floodlights, Downspouts & Paired Pilasters
@@ -900,6 +1227,8 @@ def build_facade_strip(p0, p1, n_bays, floors=2, wall_thick=0.40,
                 has_grille=(ground_grilles and fl_idx == 0),
                 blind=(b in blind_bays),
                 frame_mat=frame_mat,
+                persiana=1.0,
+                persiana_drop=1.0 if ((b + fl_idx) % 7 == 3) else 0.0,
             )
 
         if fl_idx == 0:
@@ -1686,6 +2015,47 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
         for ly in (cy - 0.22 * ry, cy + 0.22 * ry):
             add_box("sign_white", lx, ly, ceil_z - 0.03, 1.15, 0.32, 0.04)
 
+    # ---- v6: pavimento in graniglia, soffitto a lacunari, boiserie e porta a pannelli
+    add_tiled_floor(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, z_floor)
+    add_coffer_ceiling(x0 + 0.10, y0 + 0.10, x1 - 0.10, y1 - 0.10, ceil_z)
+    if rx >= ry:
+        add_boiserie(x0 + 0.06, x1 - 0.06, y0 + 0.02, y0 + 0.02, z_floor, face="S")
+        add_boiserie(x0 + 0.06, x1 - 0.06, y1 - 0.02, y1 - 0.02, z_floor, face="N")
+    else:
+        add_boiserie(x0 + 0.02, x0 + 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="W")
+        add_boiserie(x1 - 0.02, x1 - 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="E")
+    if orientation == "W":
+        add_panelled_door(x1 - 0.09, cy + 1.60, z_floor, rot=math.radians(90.0),
+                          open_angle=math.radians(102.0), glass=True)
+    elif orientation == "E":
+        add_panelled_door(x0 + 0.09, cy + 1.60, z_floor, rot=math.radians(90.0),
+                          open_angle=math.radians(-102.0), glass=True)
+    elif orientation == "N":
+        add_panelled_door(cx + 1.90, y0 + 0.09, z_floor, rot=0.0,
+                          open_angle=math.radians(102.0), glass=True)
+    else:
+        add_panelled_door(cx + 1.90, y1 - 0.09, z_floor, rot=0.0,
+                          open_angle=math.radians(-102.0), glass=True)
+    # cattedra con sedia, globo su piedistallo, armadio A/V con ante, cestino, appendiabiti
+    add_school_chair(cx - 0.55, cy + 0.10, z_floor, rot=math.radians(0.0))
+    add_lathe("trani_joint", x1 - 0.62, cy + 2.10, z_floor + 0.90,
+              [(0.030, 0.00), (0.045, 0.02), (0.095, 0.13), (0.140, 0.28),
+               (0.132, 0.40), (0.090, 0.50), (0.035, 0.55)], segs=16)
+    add_box("wood_warm", x1 - 0.62, cy + 2.10, z_floor + 0.48, 0.09, 0.09, 0.86)
+    add_lathe("fence_black", x1 - 0.62, cy + 2.10, z_floor,
+              [(0.20, 0.00), (0.22, 0.02), (0.09, 0.05), (0.035, 0.07)], segs=14)
+    add_box("wood_warm", x1 - 0.40, y1 - 1.55, z_floor + 0.92, 0.52, 1.05, 1.36)
+    for _dh in range(2):
+        add_box("fence_black", x1 - 0.13, y1 - 1.90 + _dh * 0.66, z_floor + 0.92,
+                0.020, 0.58, 0.56, rot_z=math.radians(90.0))
+        add_box("frame_dark", x1 - 0.11, y1 - 1.62 + _dh * 0.66, z_floor + 0.92,
+                0.020, 0.09, 0.020, rot_z=math.radians(90.0))
+    add_cyl_z("skirting_dark", x0 + 2.40, y1 - 0.52, z_floor, z_floor + 0.40, 0.17, segs=12)
+    add_cyl_z("fence_black", x0 + 2.40, y1 - 0.52, z_floor + 0.40, z_floor + 0.42, 0.18, segs=12)
+    for _ch in range(4):
+        add_cyl_z("frame_dark", x1 - 0.10, cy - 1.30 + _ch * 0.28, z_floor + 1.58,
+                  z_floor + 1.64, 0.011, segs=6)
+
     if is_lab:
         # Round blue computer tables (honoring verified photo CAS-0062!)
         add_cyl_z("pv_frame",  cx, cy, z_floor, z_floor + 0.72, 0.35, segs=14)
@@ -1846,6 +2216,25 @@ for z_fl in (Z_GF, Z_F1):
 # --- Walkable C-Ring Corridors & ~26 Surrounding Classrooms / Labs on BOTH Ground & First Floor ---
 for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
     z_top_w = Z_F1 - 0.22 if fl_idx == 0 else Z_CEIL
+    # --- v6 INTERIORS: soffitti a cassettoni, plafoniere a sospensione, boiserie,
+    #     pavimenti in graniglia su tutte le maniche di corridoio
+    for _cx0, _cx1 in ((-31.20, -16.50), (+16.50, +31.20)):
+        add_coffer_ceiling(_cx0, _cx1, -20.30, -18.25, z_top_w)
+        add_tiled_floor(_cx0, -20.30, _cx1, -18.25, z_fl)
+    for _sg in (-1.0, +1.0):
+        _xa = min(_sg * 29.05, _sg * 31.35)
+        _xb = max(_sg * 29.05, _sg * 31.35)
+        add_coffer_ceiling(_xa, _xb, -17.60, +28.60, z_top_w)
+        add_tiled_floor(_xa, -17.60, _xb, +28.60, z_fl)
+        add_boiserie(_sg * 31.34, _sg * 31.34, -17.60, +28.60, z_fl,
+                     face=("W" if _sg < 0 else "E"), pitch=0.95)
+        for _ly in range(-16, 29, 3):
+            add_pendant_lamp(_sg * 30.20, float(_ly), z_top_w - 0.02, drop=0.80)
+    add_coffer_ceiling(-11.20, +11.20, +21.05, +26.95, z_top_w)
+    add_tiled_floor(-11.20, +21.05, +11.20, +26.95, z_fl)
+    for _lx2 in (-9.0, -4.5, 0.0, 4.5, 9.0):
+        add_pendant_lamp(_lx2, +24.00, z_top_w - 0.02, drop=0.80)
+
     # Corridor ceiling lights + floor border runners + radiators, noticeboards, lockers & fire extinguishers!
     for lx in (-16.0, -22.0, -28.0, +16.0, +22.0, +28.0):
         add_box("sign_white", lx, -19.2, z_top_w - 0.04, 1.10, 0.28, 0.04)
@@ -2601,6 +2990,54 @@ def _emit(bags, suffix):
         tot_f += len(mesh.polygons)
     return tot_v, tot_f
 
+
+# ===========================================================================
+# v6 EXTERIOR DETAIL PASS — lanterne a muro, camini con comignoli in cotto e
+# parafulmini, pluviali con bicchiere e staffe, bugnato dei piedritti, lastre
+# di pavimentazione del sagrato.
+# ===========================================================================
+_CTX_SAVED = CTX
+CTX = False
+
+# Lanterne a muro lungo le quattro strade e ai lati del pronao
+for _lx in (-34.0, -26.0, -18.0, +18.0, +26.0, +34.0):
+    add_wall_lantern(_lx, -32.60, 4.55, rot=math.radians(-90.0))
+    add_wall_lantern(_lx, +32.90, 4.55, rot=math.radians(90.0))
+for _ly in (-14.0, -6.0, +2.0, +10.0, +18.0, +26.0):
+    add_wall_lantern(-39.10, _ly, 4.55, rot=math.radians(180.0))
+    add_wall_lantern(+39.10, _ly, 4.55, rot=0.0)
+for _pp in (-3.30, +3.30):
+    add_wall_lantern(_pp, -32.60, 3.90, rot=math.radians(-90.0))
+
+# Camini con comignoli in cotto e parafulmine sulle coperture delle maniche
+for _cx_ in (-36.0, -30.0, -24.0, -18.0, +18.0, +24.0, +30.0, +36.0):
+    for _cy_ in (-27.0, -21.0, +24.0, +30.0):
+        add_chimney_stack(_cx_, _cy_, 10.82, h=1.30, n_pots=3)
+for _cx2, _cy2 in ((-9.0, -26.0), (+9.0, -26.0), (0.0, -30.0), (0.0, -19.0)):
+    add_chimney_stack(_cx2, _cy2, 13.58, h=1.10, n_pots=2)
+
+# Pluviali con bicchiere, collarini e staffe fino allo scarico a terra
+for _sx in (-39.05, +39.05):
+    for _dy in (-28.5, -19.5, -10.5, -1.5, +7.5, +16.5, +25.5):
+        add_roof_drain(_sx, _dy, 10.60, 0.30)
+for _dx in (-33.0, -21.0, +21.0, +33.0):
+    add_roof_drain(_dx, -32.58, 10.60, 0.30)
+    add_roof_drain(_dx, +32.88, 10.60, 0.30)
+
+# Bugnato dei due piedritti colossali del pronao
+for _sgn_p in (-1.0, +1.0):
+    add_bugnato_cladding(_sgn_p * 2.18, -32.55, _sgn_p * 3.03, -32.55, 1.16, 7.80,
+                         out_n=(0.0, -1.0), block=0.52, row=0.30)
+    add_bugnato_cladding(_sgn_p * 2.18, -30.60, _sgn_p * 3.03, -30.60, 1.16, 7.80,
+                         out_n=(0.0, +1.0), block=0.52, row=0.30)
+    add_corinthian_capital(_sgn_p * 2.605, -32.55, 7.80, 0.85)
+    add_corinthian_capital(_sgn_p * 2.605, -30.60, 7.80, 0.85)
+
+# Lastre di pavimentazione del sagrato d'ingresso (con fughe reali)
+add_tiled_floor(-13.05, -34.60, +13.05, -32.62, 0.02, tile=0.62, mat="paving_light",
+                border_mat="kerb_stone")
+
+CTX = _CTX_SAVED
 
 school_v, school_f = _emit(BMS, "_SCUOLA")
 ctx_v, ctx_f = _emit(BMS_CTX, "_CONTESTO")
