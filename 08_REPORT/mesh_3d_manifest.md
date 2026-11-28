@@ -1,3 +1,20 @@
+# v6.2 — Rendering fotorealistico completato (2026-11-28)
+
+| Voce | Valore |
+|---|---|
+| Triangoli **SCUOLA** | **29.643.164** (invariato rispetto a v6: le modifiche v6.2 sono luce, alberi e camere) |
+| Triangoli CONTESTO | 951.294 → totale **30.594.458** |
+| GLB (Draco) | **111,4 MB** (< 300 MB) |
+| Render | **16 viste 1280×800**, 32–64 spp, denoise OIDN → `01_SEDE_CENTRALE/RENDER_2026/` |
+| Pacchetto render | `RENDER_CASARDI_SEDE_CENTRALE_v6.2.zip` (19,7 MB, 16 PNG + tavola di contatto + README) |
+| Luce | sole 34° di elevazione, azimut −62°, cielo Nishita dust 0,45, sky-fill 0,50 |
+| Luci interne | 39 punti caldi (2.700 K) su atrio, corridoi e aule di **entrambi i piani** |
+| Alberi | pini arretrati ~1,5 m e chiome −15 %: non penetrano più nei prospetti |
+
+Dettaglio delle viste: `01_SEDE_CENTRALE/RENDER_2026/RENDER_README.md`.
+
+---
+
 # v6 — Piano Primo fedele alle piante di esodo (2026-11-28)
 
 | Voce | Valore |

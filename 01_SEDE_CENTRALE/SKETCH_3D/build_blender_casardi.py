@@ -2745,16 +2745,17 @@ for x0, y0, x1, y1 in planters_north:
 
 # Umbrella pines in outer planters & along Via Alfredo Casardi (SAT_03 & SAT_07!)
 for px, py, ph, pr in [
-    (-34.0, -36.2, 11.4, 4.3), (-19.5, -36.2, 11.0, 3.9),
-    (+19.8, -36.2, 11.2, 4.0), (+33.8, -36.2, 11.5, 4.3),
-    (-43.2, -20.0, 10.6, 3.8), (-43.2,  +1.5, 10.8, 3.9), (-43.2, +26.5, 10.5, 3.7),
-    (+42.6,  +6.0, 10.4, 3.6),
+    # v6.2: chiome ridotte e arretrate di ~1,5 m: prima penetravano nei prospetti
+    (-34.0, -37.8, 11.4, 3.6), (-19.5, -37.8, 11.0, 3.3),
+    (+19.8, -37.8, 11.2, 3.4), (+33.8, -37.8, 11.5, 3.6),
+    (-44.8, -20.0, 10.6, 3.4), (-44.8,  +1.5, 10.8, 3.5), (-44.8, +26.5, 10.5, 3.3),
+    (+44.2,  +6.0, 10.4, 3.2),
     # Extra garden pines along Via Ruggiero Vitrani (Street View board 2!)
-    (+42.6, -12.0, 10.8, 3.8), (+42.6, +18.0, 11.0, 3.9), (+42.6, +30.0, 10.6, 3.7),
+    (+44.2, -12.0, 10.8, 3.4), (+44.2, +18.0, 11.0, 3.5), (+44.2, +30.0, 10.6, 3.3),
     # Street trees along Via Liberta (Street View board 3!)
     (-30.0, +39.5, 10.2, 3.6), (-12.0, +39.5, 10.6, 3.8), (+8.0, +39.5, 10.4, 3.7), (+30.0, +39.5, 10.2, 3.6),
     # Corner trees on Via d'Aragona (Street View board 1!)
-    (-44.0, -36.0, 11.0, 4.0), (+44.0, -36.0, 11.0, 4.0),
+    (-45.4, -37.6, 11.0, 3.4), (+45.4, -37.6, 11.0, 3.4),
 ]:
     add_umbrella_pine(px, py, height=ph, crown_r=pr)
 # Extra palms in the Vitrani garden (Street View board 2!)
@@ -3341,7 +3342,7 @@ _wn.links.new(mix_env.outputs["Shader"], out_node.inputs["Surface"])
 
 # Physically-based Mediterranean sky (Nishita): real blue gradient, warm haze band at
 # the horizon and correct aerial perspective instead of a flat grey backdrop.
-SKY_ELEV = 46.0     # sun height above horizon (deg)
+SKY_ELEV = 34.0     # v6: sole basso di tardo pomeriggio, luce che modella i prospetti
 SKY_AZIM = -62.0    # sun azimuth measured from +X (deg) -> light rakes the Via d'Aragona front
 sky_tex = _wn.nodes.new("ShaderNodeTexSky")
 sky_tex.sky_type = "NISHITA"
@@ -3350,7 +3351,7 @@ sky_tex.sun_elevation = math.radians(SKY_ELEV)
 sky_tex.sun_rotation = math.radians(SKY_AZIM)
 sky_tex.altitude = 40.0
 sky_tex.air_density = 1.0
-sky_tex.dust_density = 0.30
+sky_tex.dust_density = 0.45
 sky_tex.ozone_density = 1.6
 _wn.links.new(sky_tex.outputs["Color"], bg.inputs["Color"])
 bg.inputs["Strength"].default_value = 0.21
@@ -3359,8 +3360,8 @@ bg_amb.inputs["Strength"].default_value = 0.26
 
 # Main sun matching the sky: crisp, slightly warm, 0.53 deg angular size (real sun)
 sun_data = bpy.data.lights.new(name="Sun_Main", type="SUN")
-sun_data.energy = 4.10
-sun_data.color = (1.0, 0.955, 0.90)
+sun_data.energy = 4.60
+sun_data.color = (1.0, 0.930, 0.845)
 sun_data.angle = math.radians(0.53)
 sun_obj = bpy.data.objects.new(name="Sun_Main", object_data=sun_data)
 scene.collection.objects.link(sun_obj)
@@ -3370,7 +3371,7 @@ sun_obj.rotation_euler = _sun_to.to_track_quat("Z", "Y").to_euler()
 
 # Very soft sky-bounce fill so the shaded south/west elevations are not black
 fill_data = bpy.data.lights.new(name="Sky_Fill", type="SUN")
-fill_data.energy = 0.34
+fill_data.energy = 0.50
 fill_data.color = (0.80, 0.87, 1.0)
 fill_data.angle = math.radians(35.0)
 fill_data.use_shadow = False
@@ -3391,9 +3392,24 @@ for idx_l, (lx, ly, lz, pwr) in enumerate([
     (-35.2, -15.0, 4.6,  550.0),
     (-35.2,  -5.5, 4.6,  550.0),
     (+30.2,  -6.0, 4.6,  520.0),
+    # --- v6: luci del PIANO PRIMO (corridoi, aule, Aula Magna alta) ---
+    (-30.2, -16.0, 8.6,  520.0), (-30.2, -8.0, 8.6,  520.0),
+    (-30.2,   0.0, 8.6,  520.0), (-30.2, +8.0, 8.6,  520.0),
+    (-30.2, +16.0, 8.6,  520.0), (-30.2, +24.0, 8.6,  520.0),
+    (+30.2, -16.0, 8.6,  520.0), (+30.2, -8.0, 8.6,  520.0),
+    (+30.2,   0.0, 8.6,  520.0), (+30.2, +8.0, 8.6,  520.0),
+    (+30.2, +16.0, 8.6,  520.0), (+30.2, +24.0, 8.6,  520.0),
+    (-22.0, -19.3, 8.6,  420.0), (+22.0, -19.3, 8.6,  420.0),
+    (-35.2,  -6.0, 8.4,  560.0), (-35.2,  +6.0, 8.4,  560.0),
+    (-35.2, +18.0, 8.4,  560.0), (+35.2,  -6.0, 8.4,  560.0),
+    (+35.2,  +6.0, 8.4,  560.0), (+35.2, +18.0, 8.4,  560.0),
+    (-35.2, -17.8, 8.4,  620.0), (+35.2, -17.8, 8.4,  620.0),
+    (-24.0, -24.9, 8.4,  520.0), (+24.0, -24.9, 8.4,  520.0),
+    (  0.0, -16.8, 11.6, 900.0), (-6.5, -22.0, 10.6, 500.0),
+    (+6.5, -22.0, 10.6, 500.0), (  0.0, +14.0, 8.9,  520.0),
 ]):
     pt = bpy.data.lights.new(name=f"IntLight_{idx_l}", type="POINT")
-    pt.energy = pwr * 0.55
+    pt.energy = pwr * 0.95   # v6.2: interni leggibili senza bruciare le pareti
     pt.color = (1.0, 0.96, 0.89)
     pt.shadow_soft_size = 1.1
     po = bpy.data.objects.new(name=f"IntLight_{idx_l}", object_data=pt)
@@ -3491,12 +3507,19 @@ VIEWS = [
     ("render_02_pronao_ingresso_100.png",    ( -8.5, -52.5,  7.2), (  0.0, -31.5,  7.8), 34.0, 48),
     ("render_03_birdseye_3q_NE.png",         (+82.0, -86.0, 50.0), (  0.0,  -1.0,  4.5), 31.0, 32),
     ("render_04_birdseye_3q_SW.png",         (-84.0, +88.0, 50.0), (  0.0,  +1.0,  4.5), 31.0, 32),
-    ("render_05_cortile_canestri_esedra.png",( -3.5, +14.5, 10.5), ( -9.2,  -8.0,  4.2), 24.0, 40),
+    ("render_05_cortile_canestri_esedra.png",(  0.0, +14.0,  2.30), (  0.0, -14.0,  6.50), 24.0, 44),
     ("render_06_zenith_coperture.png",       (  0.0,  -1.0,162.0), (  0.0,   0.0,  0.0), 33.0, 32),
     ("render_07_interno_corridoio_aule.png", (-29.35,-18.8,  2.72),(-33.4,  -6.0,  2.42),19.0, 48),
     ("render_08_interno_atrio_esedra.png",   ( -2.2, -29.2,  2.72),( +0.6, -16.8,  2.85),19.0, 48),
     ("render_09_via_vitrani_est.png",        (+56.5, -33.0,  9.0), (+40.5, +6.0,   7.6), 30.0, 40),
     ("render_10_via_liberta_sud.png",        (+23.0, +47.5,  8.6), ( -8.0, +34.5,  7.2), 30.0, 40),
+    # --- v6.2: viste aggiunte (retro De Nittis, piano primo, Aula Magna, dettaglio) ---
+    ("render_11_via_casardi_ovest.png",      (-72.0, -58.0, 26.0), (-30.0,   0.0,  8.0), 32.0, 48),
+    ("render_12_interno_aula_piano_primo.png",(-32.4, -15.8,  7.21),(-38.2, -19.6,  6.90),18.0, 56),
+    ("render_13_interno_corridoio_piano_primo.png",(-30.2,-14.0, 7.21),(-30.2, 20.0,  7.00),20.0, 56),
+    ("render_14_interno_aula_magna.png",     (  0.0, -12.3,  7.30), (  0.0, -20.0,  6.70), 20.0, 64),
+    ("render_15_cortile_retro_de_nittis.png",(  0.0,   2.0,  2.35), (  0.0, +20.9,  6.50), 30.0, 48),
+    ("render_16_dettaglio_persiane.png",     (-26.0, -42.0,  7.00), (-32.0, -31.9,  5.80), 85.0, 64),
 ]
 
 import os
