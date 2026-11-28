@@ -1,3 +1,14 @@
+# v6 (2026-11-28) — 29.643.164 triangoli, piano primo fedele alle piante di esodo
+
+* edificio **29.643.164** triangoli (v5: 5.423.890), contesto 951.294
+* **GLB 111,44 MB** con compressione Draco (limite richiesto: < 300 MB)
+* inviluppo riportato sulle misure reali OSM: **76,60 × 63,90 m**
+* aule 8 (ala ovest) + 6 (ala est) come da *Pianta Piano Primo / Piano di Esodo*
+* retro sistemato: rimossa la palestra che invadiva il cortile, aggiunta la facciata
+  della S.M.S. "De Nittis" opposta all'ingresso principale
+* relazione metrica: `04_PLANIMETRIE/rilievo_piano/RELAZIONE_CARTOGRAFICA.md`
+
+---
 # Archivio digitale — Liceo Classico Statale Alfredo Casardi (Barletta)
 
 Archivio investigativo di fotografie, planimetrie e documentazione architettonica del Liceo Casardi, finalizzato alla ricostruzione 3D fedele degli edifici. Stato: **ricerca in corso** — commit incrementali.

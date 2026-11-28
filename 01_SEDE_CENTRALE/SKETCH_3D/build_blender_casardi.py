@@ -345,10 +345,30 @@ MATS = {
 CTX = False
 BMS = {k: bmesh.new() for k in MATS}
 BMS_CTX = {k: bmesh.new() for k in MATS}
+# v6.1: ogni materiale accumula blocchi di ~CHUNK elementi gia' convertiti in mesh.
+# Un unico bmesh gigante costa O(n^2): 6000 box = 48 s, a blocchi = 2,3 s.
+CHUNK = 250
+CHUNKS = {k: [] for k in MATS}
+CHUNKS_CTX = {k: [] for k in MATS}
+_COUNT = {k: 0 for k in MATS}
+_COUNT_CTX = {k: 0 for k in MATS}
+_CHUNK_OF = {id(BMS): CHUNKS, id(BMS_CTX): CHUNKS_CTX}
+_CNT_OF = {id(BMS): _COUNT, id(BMS_CTX): _COUNT_CTX}
 
 
 def _bm(mat_key):
-    return (BMS_CTX if CTX else BMS)[mat_key]
+    bags = BMS_CTX if CTX else BMS
+    chunks = CHUNKS_CTX if CTX else CHUNKS
+    counts = _COUNT_CTX if CTX else _COUNT
+    counts[mat_key] += 1
+    if counts[mat_key] >= CHUNK:
+        me = bpy.data.meshes.new("_chunk")
+        bags[mat_key].to_mesh(me)
+        chunks[mat_key].append(me)
+        bags[mat_key].free()
+        bags[mat_key] = bmesh.new()
+        counts[mat_key] = 0
+    return bags[mat_key]
 
 
 def add_box(mat_key, cx, cy, cz, sx, sy, sz, rot_z=0.0, rot_x=0.0, rot_y=0.0):
@@ -611,7 +631,7 @@ SLAT_PROFILE = [(-0.014, -0.011), (0.014, -0.011), (0.014, 0.011), (-0.014, 0.01
 BUGNA_PROFILE = [(0.000, 0.000), (0.018, 0.006), (0.032, 0.024), (0.034, 0.052),
                  (0.024, 0.072), (0.008, 0.080), (0.000, 0.081)]
 
-SLAT_PITCH = 0.042
+SLAT_PITCH = 0.058
 BOIS_PITCH = 0.82
 TILE_PITCH = 0.35
 COFFER_PITCH = 0.80
@@ -891,6 +911,62 @@ def add_wall_bars(x, y, z, rot=0.0, n_bars=11, w=2.60, h=2.55):
         add_box("wood_warm", x, y, z + 0.16 + i * step + 0.022, w, 0.045, 0.045, rot_z=rot)
     for zz in (0.10, 0.6 * h, h - 0.12):
         add_box("fence_black", x, y, z + zz, w + 0.10, 0.03, 0.05, rot_z=rot)
+
+
+def add_wc_block(x0, y0, x1, y1, z, n_cab=4, n_sink=3, n_ur=2):
+    """Blocco servizi igienici completo: tramezzi, porte, wc, cassette, lavabi, orinatoi,
+    specchi, dispensatori, asciugamani, cestini."""
+    if x1 - x0 < 1.5 or y1 - y0 < 1.5:
+        return
+    add_tiled_floor(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, z, tile=0.20,
+                    mat="sign_white", border_mat="skirting_dark")
+    hgt = 2.10
+    cw = (x1 - x0) / max(1, n_cab)
+    for i in range(1, n_cab):
+        add_box("stucco_trim", x0 + i * cw, 0.5 * (y0 + y1) - 0.25, z + 0.5 * hgt,
+                0.10, max(0.9, (y1 - y0) - 0.5), hgt)
+    for i in range(n_cab):
+        cxc = x0 + (i + 0.5) * cw
+        # tazza, cassetta, sedile, sciacquone, portarotolo
+        add_cyl_z("sign_white", cxc, y1 - 0.45, z, z + 0.40, 0.19, segs=14)
+        add_box("sign_white", cxc, y1 - 0.45, z + 0.42, 0.38, 0.50, 0.06)
+        add_box("sign_white", cxc, y1 - 0.24, z + 0.62, 0.22, 0.14, 0.44)
+        add_box("frame_dark", cxc, y1 - 0.30, z + 0.84, 0.18, 0.06, 0.03)
+        add_cyl_z("frame_gold", cxc + 0.30, y1 - 0.05, z + 1.00, z + 1.06, 0.055, segs=10)
+        add_box("frame_dark", cxc + 0.30, y1 - 0.10, z + 0.62, 0.14, 0.10, 0.16)
+    for i in range(n_sink):
+        sxc = x0 + (i + 0.5) * (x1 - x0) / n_sink
+        add_box("sign_white", sxc, y0 + 0.30, z + 0.82, 0.50, 0.38, 0.16)
+        add_cyl_z("frame_dark", sxc, y0 + 0.14, z + 0.82, z + 1.02, 0.014, segs=8)
+        add_box("frame_dark", sxc, y0 + 0.20, z + 1.01, 0.016, 0.14, 0.016)
+        add_box("glass_clear", sxc, y0 + 0.06, z + 1.35, 0.46, 0.02, 0.62)
+        add_box("frame_dark", sxc, y0 + 0.07, z + 1.66, 0.50, 0.02, 0.03)
+        add_box("plaque_yellow", sxc + 0.34, y0 + 0.10, z + 1.24, 0.14, 0.10, 0.22)
+    for i in range(n_ur):
+        uxc = x0 + (i + 0.5) * (x1 - x0) / max(1, n_ur)
+        add_box("sign_white", uxc, y0 + 0.16, z + 1.05, 0.30, 0.22, 0.36)
+        add_cyl_z("frame_dark", uxc, y0 + 0.06, z + 0.95, z + 1.12, 0.012, segs=6)
+    add_box("skirting_dark", 0.5 * (x0 + x1), y1 - 0.06, z + 1.92, x1 - x0 - 0.2, 0.05, 0.02)
+    add_cyl_z("sign_white", x1 - 0.35, y1 - 0.35, z, z + 0.55, 0.16, segs=10)
+
+
+def add_stair_detail(x0, y0, z0, x1, y1, z1, width=1.65, n_steps=18, rail_side=+1.0):
+    """Dettaglio della scala: pedate con naso a gola, alzate, zoccolo, ringhiera con
+    balaustri e corrimano."""
+    dx = (x1 - x0) / n_steps
+    dz = (z1 - z0) / n_steps
+    for i in range(n_steps):
+        zc = z0 + (i + 1) * dz
+        add_box("trani_stone", x0 + (i + 0.5) * dx, 0.5 * (y0 + y1), zc - 0.02,
+                dx + 0.03, width, 0.04)
+        add_box("stucco_trim", x0 + (i + 0.5) * dx, 0.5 * (y0 + y1), zc - dz * 0.5,
+                dx, width - 0.04, dz - 0.02)
+        add_box("trani_joint", x0 + i * dx, 0.5 * (y0 + y1), zc - 0.035, 0.05, width, 0.05)
+    xs = 0.5 * (y0 + y1) + rail_side * (0.5 * width - 0.08)
+    for i in range(0, n_steps, 2):
+        zc = z0 + (i + 0.5) * dz
+        add_cyl_z("fence_black", x0 + (i + 0.5) * dx, xs, zc, zc + 0.92, 0.020, segs=8)
+    add_rod("wood_portal", (x0, xs, z0 + 0.95), (x1, xs, z1 + 0.95), radius=0.035, segs=8)
 
 
 def add_tiled_floor(x0, y0, x1, y1, z, tile=TILE_PITCH, mat="floor_terrazzo",
@@ -2016,14 +2092,49 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
             add_box("sign_white", lx, ly, ceil_z - 0.03, 1.15, 0.32, 0.04)
 
     # ---- v6: pavimento in graniglia, soffitto a lacunari, boiserie e porta a pannelli
-    add_tiled_floor(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, z_floor)
-    add_coffer_ceiling(x0 + 0.10, y0 + 0.10, x1 - 0.10, y1 - 0.10, ceil_z)
+    # Il piano primo (quello delle piante di esodo) riceve un livello di dettaglio
+    # decisamente superiore: lacunari completi, graniglia fine, zoccolature fitte.
+    _upper = z_floor > 4.0
+    add_tiled_floor(x0 + 0.02, y0 + 0.02, x1 - 0.02, y1 - 0.02, z_floor,
+                    tile=(0.36 if _upper else 0.45))
+    # soffitto dell'aula: intonaco, travi passanti e cornice perimetrale
+    for _tb in range(int(ry / 0.92) + 1):
+        add_box("stucco_trim", cx, y0 + 0.12 + _tb * 0.92, ceil_z - 0.11, rx - 0.24, 0.16, 0.18)
+    for _sl in (y0 + 0.10, y1 - 0.10):
+        add_box("stucco_trim", cx, _sl, ceil_z - 0.06, rx - 0.20, 0.14, 0.10)
+    for _sl in (x0 + 0.10, x1 - 0.10):
+        add_box("stucco_trim", _sl, cy, ceil_z - 0.06, 0.14, ry - 0.20, 0.10)
+    _bp = 0.62 if _upper else 1.05
     if rx >= ry:
-        add_boiserie(x0 + 0.06, x1 - 0.06, y0 + 0.02, y0 + 0.02, z_floor, face="S")
-        add_boiserie(x0 + 0.06, x1 - 0.06, y1 - 0.02, y1 - 0.02, z_floor, face="N")
+        add_boiserie(x0 + 0.06, x1 - 0.06, y0 + 0.02, y0 + 0.02, z_floor, face="S", pitch=_bp)
+        add_boiserie(x0 + 0.06, x1 - 0.06, y1 - 0.02, y1 - 0.02, z_floor, face="N", pitch=_bp)
     else:
-        add_boiserie(x0 + 0.02, x0 + 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="W")
-        add_boiserie(x1 - 0.02, x1 - 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="E")
+        add_boiserie(x0 + 0.02, x0 + 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="W", pitch=_bp)
+        add_boiserie(x1 - 0.02, x1 - 0.02, y0 + 0.06, y1 - 0.06, z_floor, face="E", pitch=_bp)
+    if _upper:
+        # lacunari con rosoni + veletta perimetrale (solo piano primo)
+        add_coffer_ceiling(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, ceil_z - 0.08,
+                           pitch=0.98)
+        # armadietto portariviste, cartina geografica, proiettore, lavagna luminosa,
+        # appendiabiti multiplo, cestino, orologio e campanella
+        add_box("wood_warm", x0 + 0.55, cy + 2.60, z_floor + 1.05, 0.42, 1.60, 2.10)
+        for _sh in range(4):
+            add_box("skirting_dark", x0 + 0.78, cy + 2.60, z_floor + 0.42 + _sh * 0.50,
+                    0.05, 1.52, 0.025)
+        for _bk in range(11):
+            add_box("plaque_yellow" if _bk % 3 else "cornice_red",
+                    x0 + 0.78, cy + 1.92 + _bk * 0.13, z_floor + 0.60, 0.05, 0.09, 0.22)
+        add_box("sign_white", 0.5 * (x0 + x1), y0 + 0.05, z_floor + 1.75, 2.60, 0.04, 1.70)
+        add_box("frame_dark", 0.5 * (x0 + x1), y0 + 0.09, z_floor + 3.10, 2.70, 0.06, 0.06)
+        add_box("frame_dark", cx + 1.10, ceil_z - 0.34, z_floor + 0.0, 0.34, 0.34, 0.16)
+        add_cyl_z("frame_dark", cx + 1.10, ceil_z - 0.34, z_floor + 0.16, z_floor + 0.30, 0.05, segs=8)
+        add_box("sign_white", cx + 1.10, ceil_z - 0.34, z_floor + 0.32, 0.60, 0.44, 0.30)
+        for _hk in range(5):
+            add_cyl_z("frame_gold", x1 - 0.14, cy - 1.0 + _hk * 0.30, z_floor + 1.60,
+                      z_floor + 1.66, 0.014, segs=6)
+        add_lathe("frame_dark", x1 - 0.30, cy + 1.30, z_floor + 2.05,
+                  [(0.14, 0.0), (0.16, 0.02), (0.10, 0.05), (0.04, 0.07)], segs=14)
+        add_cyl_z("sign_white", x1 - 0.30, cy + 1.30, z_floor + 2.05, z_floor + 2.12, 0.13, segs=14)
     if orientation == "W":
         add_panelled_door(x1 - 0.09, cy + 1.60, z_floor, rot=math.radians(90.0),
                           open_angle=math.radians(102.0), glass=True)
@@ -2219,19 +2330,19 @@ for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
     # --- v6 INTERIORS: soffitti a cassettoni, plafoniere a sospensione, boiserie,
     #     pavimenti in graniglia su tutte le maniche di corridoio
     for _cx0, _cx1 in ((-31.20, -16.50), (+16.50, +31.20)):
-        add_coffer_ceiling(_cx0, _cx1, -20.30, -18.25, z_top_w)
-        add_tiled_floor(_cx0, -20.30, _cx1, -18.25, z_fl)
+        add_coffer_ceiling(_cx0, _cx1, -20.30, -18.25, z_top_w, pitch=1.05)
+        add_tiled_floor(_cx0, -20.30, _cx1, -18.25, z_fl, tile=0.55)
     for _sg in (-1.0, +1.0):
         _xa = min(_sg * 29.05, _sg * 31.35)
         _xb = max(_sg * 29.05, _sg * 31.35)
-        add_coffer_ceiling(_xa, _xb, -17.60, +28.60, z_top_w)
-        add_tiled_floor(_xa, -17.60, _xb, +28.60, z_fl)
+        add_coffer_ceiling(_xa, _xb, -17.60, +28.60, z_top_w, pitch=1.05)
+        add_tiled_floor(_xa, -17.60, _xb, +28.60, z_fl, tile=0.55)
         add_boiserie(_sg * 31.34, _sg * 31.34, -17.60, +28.60, z_fl,
                      face=("W" if _sg < 0 else "E"), pitch=0.95)
         for _ly in range(-16, 29, 3):
             add_pendant_lamp(_sg * 30.20, float(_ly), z_top_w - 0.02, drop=0.80)
-    add_coffer_ceiling(-11.20, +11.20, +21.05, +26.95, z_top_w)
-    add_tiled_floor(-11.20, +21.05, +11.20, +26.95, z_fl)
+    add_coffer_ceiling(-11.20, +11.20, +21.05, +26.95, z_top_w, pitch=1.05)
+    add_tiled_floor(-11.20, +21.05, +11.20, +26.95, z_fl, tile=0.55)
     for _lx2 in (-9.0, -4.5, 0.0, 4.5, 9.0):
         add_pendant_lamp(_lx2, +24.00, z_top_w - 0.02, drop=0.80)
 
@@ -2285,8 +2396,14 @@ for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
     furnish_classroom(+26.5, -29.2, +38.6, -21.0, z_fl, orientation="N", is_lab=(fl_idx == 0))
 
     # 3. West Wing (Via Alfredo Casardi): 5 rooms along X in [-39.0, -31.65], Y in [-20.65, +29.0]
-    w_room_ys = [-20.65, -10.8, -1.0, +9.0, +19.0, +29.0]
+    # Aule per ala come da PIANTA PIANO PRIMO (pianta di esodo):
+    #   ala Casardi/Vitrani laterale ovest = Aule 12..19 -> 8 aule + W.C. a nord
+    #   ala est = Aule 5..10 -> 6 aule + W.C. a sud
+    w_room_ys = [-20.65 + i * 5.65625 for i in range(9)]          # 8 aule
+    e_room_ys = [-16.40 + i * 7.56667 for i in range(7)]          # 6 aule
+    w_room_ys[-1] = +24.60
     w_doors = [0.5 * (w_room_ys[i] + w_room_ys[i + 1]) - (-20.65) for i in range(len(w_room_ys) - 1)]
+    e_doors = [0.5 * (e_room_ys[i] + e_room_ys[i + 1]) - (-16.40) for i in range(len(e_room_ys) - 1)]
     # Leave entrance lobby bay open at Ground Floor where Via Casardi ramp door enters (~Y=+14.8)!
     if fl_idx == 0:
         add_doorway_wall((-31.65, -20.65), (-31.65, +11.8), z_fl, z_top_w, door_positions=[5.0, 14.8, 24.8])
@@ -2300,6 +2417,8 @@ for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
             add_doorway_wall((-39.0, ya), (-31.65, ya), z_fl, z_top_w)
         if not (fl_idx == 0 and i == 3):  # keep side-entrance vestibule clear!
             furnish_classroom(-38.6, ya + 0.4, -32.0, yb - 0.4, z_fl, orientation="W")
+    # W.C. di testa dell'ala ovest (pianta: W.C. a nord, accanto all'Aula 19)
+    add_wc_block(-38.4, +24.85, -32.2, +28.80, z_fl, n_cab=4, n_sink=3, n_ur=2)
 
     # 4. East Wing (Via Ruggiero Vitrani): 5 rooms along X in [+31.65, +39.0], Y in [-20.65, +29.0]
     if fl_idx == 0:
@@ -2308,28 +2427,32 @@ for fl_idx, z_fl in enumerate((Z_GF, Z_F1)):
     else:
         add_doorway_wall((+31.65, -20.65), (+31.65, +29.0), z_fl, z_top_w, door_positions=w_doors)
 
-    for i in range(len(w_room_ys) - 1):
-        ya, yb = w_room_ys[i], w_room_ys[i + 1]
+    for i in range(len(e_room_ys) - 1):
+        ya, yb = e_room_ys[i], e_room_ys[i + 1]
         if i > 0:
             add_doorway_wall((+31.65, ya), (+39.0, ya), z_fl, z_top_w)
         if not (fl_idx == 0 and i == 4):  # keep Via Vitrani entrance vestibule clear!
             furnish_classroom(+32.0, ya + 0.4, +38.6, yb - 0.4, z_fl, orientation="E")
+    # W.C. di testa dell'ala est (pianta: W.C. a sud, accanto all'Aula 5)
+    add_wc_block(+32.2, -20.45, +38.4, -16.60, z_fl, n_cab=4, n_sink=3, n_ur=2)
 
-# --- South Block Walkable Interiors: Double-Height Indoor Gym + Upper Classrooms! ---
+# --- Corpo sud: sede della S.M.S. "De Nittis" (altra scuola, come da pianta di esodo).
+# Il cortile ("Atrio interno") resta libero fino alla facciata nord della De Nittis:
+# la vecchia palestra che sporgeva al centro del cortile e' stata rimossa.
 add_box_mm("floor_terrazzo", -22.1, +20.9, 0.95, +22.1, +32.8, Z_GF)
-add_box_mm("floor_parquet",  -11.1, +15.4, 0.95, +11.1, +24.2, Z_GF + 0.03)
-# Indoor Gym wall-bars (spalliere svedesi) standing on the floor + court markings + benches
-for spx in range(-9, 10, 3):
-    add_box("wood_warm", float(spx), +24.05, Z_GF + 1.25, 1.10, 0.12, 2.50)
-    for sp_y in (+23.95, +24.15):
-        add_box("wood_warm", float(spx), sp_y, Z_GF + 1.25, 1.10, 0.04, 2.50)
-for gym_line_y in (+16.5, +19.7, +22.9):
-    add_box("court_line", 0.0, gym_line_y, Z_GF + 0.045, 20.0, 0.08, 0.01)
-add_box("court_line", 0.0, +19.7, Z_GF + 0.045, 0.08, 6.4, 0.01)
-for bench_x in (-8.0, +8.0):
-    add_box("wood_warm", bench_x, +23.6, Z_GF + 0.45, 3.20, 0.45, 0.08)
-    for leg_x in (-1.40, +1.40):
-        add_box("fence_black", bench_x + leg_x, +23.6, Z_GF + 0.22, 0.08, 0.40, 0.44)
+# Facciata nord della De Nittis sul cortile: zoccolo, finestre, cornice e ingresso
+add_ashlar_run("trani_stone", (-22.05, +20.86, 1.16), (+22.05, +20.86, 1.16),
+               (0.0, -1.0), STRING_PROFILE, block=0.62, gap=0.014)
+for _nx in range(-19, 20, 4):
+    build_detailed_window((float(_nx), +20.86), (1.0, 0.0), (0.0, -1.0), w=1.55,
+                          z0=Z_F1 + 0.85, z1=Z_F1 + 3.05, wall_depth=0.40,
+                          mullion_cols=2, frame_mat="frame_dark", persiana=1.0)
+add_box_mm("stucco_trim", -22.15, +20.80, 10.30, +22.15, +21.05, 10.55)
+add_box_mm("cornice_red", -22.25, +20.72, 10.55, +22.25, +21.10, 10.72)
+# ingresso della De Nittis dal cortile con bussola e gradinata
+add_box_mm("trani_stone", -2.10, +19.90, 0.95, +2.10, +20.86, 1.16)
+add_panelled_door(0.0, +20.84, 1.16, rot=math.radians(-90.0), w=2.20, h=2.60,
+                  open_angle=math.radians(90.0), glass=True)
 # South Block Upper Walkable Floors (Z=5.10m & Z=8.95m) over main body Y in [+24.5, +32.8]
 for zs_fl in (5.10, 8.95):
     add_box_mm("floor_terrazzo", -22.1, +24.5, zs_fl - 0.20, +22.1, +32.8, zs_fl)
@@ -2973,21 +3096,49 @@ root_col = bpy.data.collections.new("Liceo_Casardi_Sede_Centrale")
 scene.collection.children.link(root_col)
 
 def _emit(bags, suffix):
+    """Unisce i blocchi accumulati in un solo oggetto per materiale."""
     tot_v, tot_f = 0, 0
-    for key, bm in bags.items():
-        if len(bm.verts) == 0:
+    chunks = _CHUNK_OF.get(id(bags), {})
+    for key, bm in list(bags.items()):
+        cl = chunks.setdefault(key, [])
+        if len(bm.verts):
+            me = bpy.data.meshes.new("_tail")
+            bm.to_mesh(me)
             bm.free()
+            cl.append(me)
+        else:
+            bm.free()
+        if not cl:
             continue
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        mesh = bpy.data.meshes.new(MATS[key].name + suffix + "_Mesh")
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(MATS[key].name + suffix, mesh)
-        obj.data.materials.append(MATS[key])
-        root_col.objects.link(obj)
-        tot_v += len(mesh.vertices)
-        tot_f += len(mesh.polygons)
+        # unisci a gruppi di al massimo MERGE_MAX blocchi: un solo oggetto per
+        # gruppo mantiene la memoria sotto controllo (2 GB di RAM in sandbox)
+        MERGE_MAX = 24
+        for gi in range(0, len(cl), MERGE_MAX):
+            grp = cl[gi:gi + MERGE_MAX]
+            if len(grp) == 1:
+                mesh = grp[0]
+                mesh.name = MATS[key].name + suffix + f"_Mesh{gi//MERGE_MAX}"
+            else:
+                acc = bmesh.new()
+                for me in grp:
+                    acc.from_mesh(me)
+                    bpy.data.meshes.remove(me)
+                mesh = bpy.data.meshes.new(MATS[key].name + suffix + f"_Mesh{gi//MERGE_MAX}")
+                acc.to_mesh(mesh)
+                acc.free()
+            if len(mesh.vertices) < 900000:
+                bm2 = bmesh.new()
+                bm2.from_mesh(mesh)
+                bmesh.ops.remove_doubles(bm2, verts=bm2.verts, dist=1e-4)
+                bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces)
+                bm2.to_mesh(mesh)
+                bm2.free()
+            obj = bpy.data.objects.new(MATS[key].name + suffix + (f"_{gi//MERGE_MAX}" if gi else ""), mesh)
+            obj.data.materials.append(MATS[key])
+            root_col.objects.link(obj)
+            tot_v += len(mesh.vertices)
+            tot_f += len(mesh.polygons)
+        chunks[key] = []
     return tot_v, tot_f
 
 
@@ -3042,8 +3193,31 @@ CTX = _CTX_SAVED
 school_v, school_f = _emit(BMS, "_SCUOLA")
 ctx_v, ctx_f = _emit(BMS_CTX, "_CONTESTO")
 
+# --- Fedelta' metrica: l'inviluppo reale del plesso (OSM way 45379408, rilievo 2025-01-18)
+# misura 76,60 m x 63,90 m; il modello nasceva 78,10 x 65,43 m (+1,96% / +2,40%).
+# Qui si riporta il modello esattamente sulle misure reali (solo asse X e Y, le quote no).
+import numpy as _np
+_SCALE_X = 76.60 / 78.10
+_SCALE_Y = 63.90 / 65.43
+for _obj in root_col.objects:
+    if "_SCUOLA" not in _obj.name:
+        continue
+    _me = _obj.data
+    _n = len(_me.vertices)
+    if not _n:
+        continue
+    _co = _np.empty(_n * 3, dtype=_np.float32)
+    _me.vertices.foreach_get("co", _co)
+    _co[0::3] *= _SCALE_X
+    _co[1::3] *= _SCALE_Y
+    _me.vertices.foreach_set("co", _co)
+    _me.update()
+print(f"SCALED SCHOOL to {76.60:.2f} x {63.90:.2f} m (x{_SCALE_X:.4f}, y{_SCALE_Y:.4f})", flush=True)
+
 # Real chamfered edges on every element: the single biggest "it looks like a model"
 # tell. Angle-limited so flat assemblies stay flat, clamped so 8 mm reveals survive.
+import time as _time
+_tb = _time.time()
 bpy.context.view_layer.objects.active = None
 for obj in list(root_col.objects):
     mod = obj.modifiers.new("EdgeChamfer", "BEVEL")
@@ -3060,12 +3234,13 @@ for obj in list(root_col.objects):
     except Exception as exc:
         print("bevel skipped on", obj.name, exc)
     obj.select_set(False)
+print(f"BEVEL PASS {_time.time() - _tb:.1f}s on {len(root_col.objects)} objects", flush=True)
 
 
 def _tris(collections_suffix):
     t = 0
     for obj in root_col.objects:
-        if obj.name.endswith(collections_suffix):
+        if collections_suffix in obj.name:
             me = obj.data
             me.calc_loop_triangles()
             t += len(me.loop_triangles)

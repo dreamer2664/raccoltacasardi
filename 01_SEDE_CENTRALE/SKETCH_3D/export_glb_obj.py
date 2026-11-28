@@ -9,6 +9,7 @@ saved. Here the .blend already exists, so a failure never loses the scene.
 Usage:
     blender --background casardi_sede_centrale.blend --python export_glb_obj.py
 """
+import os
 from pathlib import Path
 
 import bpy
@@ -43,7 +44,7 @@ import os
 
 removed = _unlink_procedural_inputs()
 if os.environ.get("ONLY_OBJ") != "1":
-    bpy.ops.export_scene.gltf(
+    kw = dict(
         filepath=str(glb_path),
         export_format="GLB",
         export_apply=True,
@@ -51,7 +52,23 @@ if os.environ.get("ONLY_OBJ") != "1":
         export_cameras=False,
         export_lights=False,
     )
-    print(f"GLB written: {glb_path.name} ({glb_path.stat().st_size / 1e6:.2f} MB)", flush=True)
+    draco = os.environ.get("DRACO", "1") == "1"
+    if draco:
+        # 25 M triangoli non stanno in <300 MB senza compressione: Draco quantizza
+        # solo gli attributi (posizioni 14 bit, normali 10, UV 12), triangoli identici.
+        kw.update(
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+            export_draco_position_quantization=14,
+            export_draco_normal_quantization=10,
+            export_draco_texcoord_quantization=12,
+        )
+    bpy.ops.export_scene.gltf(**kw)
+    print(f"GLB written{' (Draco)' if draco else ''}: {glb_path.name} "
+          f"({glb_path.stat().st_size / 1e6:.2f} MB)", flush=True)
+if os.environ.get("SKIP_OBJ") == "1":
+    print("SKIP_OBJ=1 -> OBJ non scritto", flush=True)
+    raise SystemExit(0)
 bpy.ops.wm.obj_export(filepath=str(obj_path), export_materials=True)
 print(f"OBJ written: {obj_path.name} ({obj_path.stat().st_size / 1e6:.2f} MB)", flush=True)
 

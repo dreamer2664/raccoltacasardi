@@ -1,3 +1,21 @@
+# v6 — Piano Primo fedele alle piante di esodo (2026-11-28)
+
+| Voce | Valore |
+|---|---|
+| Triangoli **SCUOLA** | **29.643.164** (obiettivo ≥ 25.000.000, consigliato 27,5-30 M) ✔ |
+| Triangoli CONTESTO | 951.294 |
+| Totale scena | 30.594.458 |
+| **GLB (Draco)** | **111,44 MB** → sotto il limite di 300 MB ✔ |
+| Inviluppo del modello | **76,60 × 63,90 m** = rilievo reale (OSM way 45379408) |
+| Aule per piano | ala ovest **8** (Aule 12-19) · ala est **6** (Aule 5-10), come da pianta |
+| Blocchi W.C. | 2 per piano, con sanitari, cassette, lavabi, orinatoi, specchi |
+| Retro (De Nittis) | palestra che invadeva il cortile **rimossa**; aggiunta la facciata nord della S.M.S. De Nittis sul cortile |
+| Dove sta il dettaglio | concentrato sul **piano primo**: lacunari con rosoni in tutte le aule, graniglia fine, zoccolature fitte, arredi accessori |
+
+Dettaglio: `04_PLANIMETRIE/rilievo_piano/RELAZIONE_CARTOGRAFICA.md` (misure, scala
+cartina→modello, elenco delle correzioni).
+
+---
 # Manifesto dei Modelli 3D — Ricostruzione Blender Fotorealistica v5 del Liceo "A. Casardi" (Via d'Aragona 100, Barletta)
 
 Aggiornato il 2026-11-27 (**v5 «passata di realismo»: 5.423.890 triangoli per il solo edificio scolastico**, 951.294 per il contesto, dettaglio costruttivo reale su ogni fronte, serramenti e arredi; materiali procedurali PBR, cielo fisico Nishita, sole reale, foschia atmosferica, strada e isolati urbani completi, esterni e interni riallineati alle foto Street View). **Zero foto o texture fotografiche incollate**: l'intero complesso esterno, il contesto urbano tutto intorno e tutti gli ambienti interni sono modellati geometricamente su **Blender 4.3.2** con **58 mesh PBR procedurali** (incluso vetro trasparente reale `alphaMode="BLEND"`), a partire dall'ispezione ravvicinata 1:1 delle **646 immagini georeferenziate** raccolte lungo le 4 vie, da satellite e da Apple Look Around.
