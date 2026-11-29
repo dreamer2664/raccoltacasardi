@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FPS Test Simple</title>
+<style>body{margin:0;overflow:hidden;background:#111}#canvas{width:100vw;height:100vh;display:block}
+#info{position:absolute;top:10px;left:10px;color:#0f0;background:rgba(0,0,0,0.7);padding:10px;border-radius:6px;border:1px solid #0f0;font-family:monospace;z-index:10}
+</style></head><body>
+<canvas id="canvas"></canvas>
+<div id="info"><div id="fps">FPS: —</div><div id="status">Test in corso...</div></div>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+var renderer = new THREE.WebGLRenderer({canvas:document.getElementById('canvas'),antialias:false});
+renderer.setSize(window.innerWidth,window.innerHeight);renderer.setPixelRatio(1);
+var scene = new THREE.Scene();scene.background=new THREE.Color(0x111111);
+var camera = new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.1,1000);
+camera.position.set(0,0,5);
+var geo = new THREE.BoxGeometry(1,1,1);
+var mat = new THREE.MeshStandardMaterial({color:0x00ff00});
+var cube = new THREE.Mesh(geo,mat);scene.add(cube);
+var light = new THREE.PointLight(0xffffff,1);light.position.set(5,5,5);scene.add(light);
+var clock = new THREE.Clock();var frameCount=0;var fpsTime=0;var testStart=null;
+function animate(){
+  requestAnimationFrame(animate);
+  cube.rotation.x += 0.01;cube.rotation.y += 0.01;
+  var now=performance.now();
+  if(!testStart) testStart=now;
+  frameCount++;
+  if(now-fpsTime>=1000){
+    var fps=Math.round(frameCount*1000/(now-fpsTime));
+    document.getElementById('fps').textContent='FPS: '+fps;
+    console.log('FPS_RESULT:'+fps);
+    frameCount=0;fpsTime=now;
+  }
+  if(now-testStart>=5000){return;}
+  renderer.render(scene,camera);
+}
+animate();
+</script></body></html>

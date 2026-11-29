@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Liceo Casardi — Mobile (Fase B)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body, html { overflow: hidden; width: 100%; height: 100%; background: #111; font-family: system-ui, -apple-system, sans-serif; }
+  #canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+
+  /* ===== Overlay UI ===== */
+  #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; color: #fff; }
+
+  /* Schermo di caricamento con progress bar */
+  #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+             color: #fff; text-align: center; pointer-events: none; display: block; z-index: 50; }
+  #loading-text { font-size: 16px; margin-bottom: 14px; display: block; }
+  #loading-bar-track { width: 80vw; max-width: 320px; height: 8px; background: #222; border-radius: 4px;
+                       margin: 0 auto; overflow: hidden; border: 1px solid #444; }
+  #loading-bar-fill { width: 0%; height: 100%; background: #0ff; transition: width 0.05s; }
+
+  /* Status testo (basso) */
+  #status { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+            font-size: 12px; color: #888; pointer-events: none; z-index: 40; }
+
+  /* Pulsante ricarica (errore) */
+  #reload { position: absolute; top: 60%; left: 50%; transform: translate(-50%,-50%);
+            background: rgba(200,50,50,0.85); border: 2px solid #ff6666; color: #fff;
+            padding: 14px 28px; border-radius: 8px; font-size: 15px; cursor: pointer;
+            pointer-events: auto; text-align: center; display: none; z-index: 60; }
+  #reload:active { background: rgba(200,50,50,1); }
+
+  /* Pulsante entra (dopo caricamento) */
+  #unlock { position: absolute; top: 55%; left: 50%; transform: translate(-50%,-50%);
+            background: rgba(0,0,0,0.8); border: 2px solid #0ff; color: #fff;
+            padding: 16px 32px; border-radius: 10px; font-size: 17px; cursor: pointer;
+            pointer-events: auto; text-align: center; display: none; z-index: 50; }
+  #unlock:active { background: rgba(0,0,0,1); }
+
+  /* Pannello oggetto (destra, sopra i controlli) */
+  #panel { position: absolute; top: 12px; right: 12px; width: 90vw; max-width: 340px;
+           background: rgba(0,0,0,0.75); border: 1px solid #444; border-radius: 10px;
+           padding: 12px; pointer-events: auto; display: none; color: #eee;
+           font-size: 13px; line-height: 1.4; z-index: 40; }
+  #panel h2 { margin-top: 0; color: #0ff; font-size: 15px; border-bottom: 1px solid #444;
+              padding-bottom: 6px; margin-bottom: 8px; }
+  #panel .row { margin: 5px 0; }
+  #panel .label { color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  #panel .value { color: #fff; font-weight: 600; }
+  #panel .btn { margin-top: 10px; padding: 8px 14px; background: #0aa; border: none;
+                color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600;
+                pointer-events: auto; font-size: 14px; }
+  #panel .btn:active { background: #088; }
+  #panel .btn.secondary { background: #555; }
+  #panel .btn.secondary:active { background: #333; }
+
+  /* Istruzioni (basso, sopra joystick) */
+  #instructions { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%);
+                  background: rgba(0,0,0,0.55); padding: 8px 14px; border-radius: 20px;
+                  font-size: 12px; color: #ccc; pointer-events: none; z-index: 40; }
+  #instructions b { color: #0ff; }
+
+  /* ===== Controlli touch ===== */
+  #controls { position: absolute; bottom: 0; left: 0; width: 100%; height: 170px;
+              pointer-events: none; z-index: 30; }
+  #joystick { position: absolute; left: 24px; bottom: 24px; width: 110px; height: 110px;
+              background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+              border-radius: 50%; pointer-events: auto; touch-action: none; }
+  #joystick-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px;
+                   background: rgba(0,255,255,0.6); border-radius: 50%;
+                   transform: translate(-50%,-50%); pointer-events: none; }
+
+  #look-area { position: absolute; right: 0; bottom: 0; width: 60%; height: 140px;
+               pointer-events: auto; touch-action: none; }
+
+  #btn-action { position: absolute; right: 24px; bottom: 34px; width: 64px; height: 64px;
+                background: rgba(0,255,255,0.2); border: 2px solid #0ff; border-radius: 50%;
+                color: #0ff; font-size: 24px; display: flex; align-items: center;
+                justify-content: center; pointer-events: auto; z-index: 35; }
+  #btn-action:active { background: rgba(0,255,255,0.4); }
+
+  /* Indicatore sprint */
+  #sprint-hint { position: absolute; left: 24px; top: 14px; font-size: 12px;
+                 color: #888; pointer-events: none; z-index: 40; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="canvas"></div>
+
+<div id="ui">
+  <div id="loading">
+    <span id="loading-text">Caricamento modello…</span>
+    <div id="loading-bar-track"><div id="loading-bar-fill"></div></div>
+  </div>
+  <div id="status">Preparazione…</div>
+
+  <div id="panel">
+    <h2 id="panelTitle">Oggetto</h2>
+    <div class="row"><span class="label">Tipo</span><br><span id="pKind" class="value">—</span></div>
+    <div class="row"><span class="label">Posizione</span><br><span id="pPos" class="value">—</span></div>
+    <div class="row"><span class="label">Stato</span><br><span id="pState" class="value">—</span></div>
+    <button id="btnToggle" class="btn" onclick="window.gameMobile.toggleSelected()">Apri / Chiudi</button>
+    <button id="btnClose" class="btn secondary" onclick="window.gameMobile.closePanel()">Chiudi</button>
+  </div>
+
+  <div id="instructions">
+    <b>Joystick</b> = muovi &nbsp;|&nbsp; <b>Trascina a destra</b> = guarda &nbsp;|&nbsp;
+    <b>Pulsante azione</b> = apri/chiudi
+  </div>
+
+  <div id="controls">
+    <div id="joystick"><div id="joystick-knob"></div></div>
+    <div id="look-area"></div>
+    <div id="btn-action">A</div>
+  </div>
+
+  <div id="unlock" onclick="window.gameMobile.lockPointer()">Entra nell'esplorazione</div>
+  <div id="reload" onclick="window.location.reload()">Ricarica</div>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "/lib/three.module.js",
+      "three/addons/": "/lib/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+  window.THREE = THREE;
+  window.PointerLockControls = PointerLockControls;
+  window.GLTFLoader = GLTFLoader;
+
+  import './game.js';
+</script>
+
+</body>
+</html>

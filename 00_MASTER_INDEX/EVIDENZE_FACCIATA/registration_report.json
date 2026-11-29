@@ -1,0 +1,56 @@
+[
+ {
+  "file": "VIA_D_ARAGONA_Facciata_01.jpg",
+  "good": 123,
+  "inliers": 110,
+  "homography_ready": true
+ },
+ {
+  "file": "VIA_D_ARAGONA_Facciata_02.jpg",
+  "good": 6,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00041.jpg",
+  "good": 42,
+  "inliers": 19,
+  "homography_ready": true
+ },
+ {
+  "file": "n00053.jpg",
+  "good": 4,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00054.jpg",
+  "good": 6,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00055.jpg",
+  "good": 6,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00057.jpg",
+  "good": 6,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00058.jpg",
+  "good": 6,
+  "inliers": 0,
+  "homography_ready": false
+ },
+ {
+  "file": "n00348.jpg",
+  "good": 93,
+  "inliers": 58,
+  "homography_ready": true
+ }
+]

@@ -1,0 +1,31 @@
+# Credentials and secrets — NEVER commit
+.secrets/
+github_pat.txt
+*.pat
+*.token
+.env
+.env.*
+*_credentials*
+
+# Temporary / session data
+99_WORK/_downloads/**
+!99_WORK/_downloads/.gitkeep
+99_WORK/_contact_sheets/**
+!99_WORK/_contact_sheets/.gitkeep
+*.tmp
+*.part
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+
+99_WORK/maps_streetview/**
+!99_WORK/maps_streetview/*.py
+
+# v5: the model binaries exceed GitHub's 100 MB per-file limit.
+# They are published as Release assets (direct download links) instead of being versioned.
+01_SEDE_CENTRALE/SKETCH_3D/*.glb
+01_SEDE_CENTRALE/SKETCH_3D/*.blend
+01_SEDE_CENTRALE/SKETCH_3D/*.blend1
+01_SEDE_CENTRALE/SKETCH_3D/*.obj
+01_SEDE_CENTRALE/SKETCH_3D/*.mtl

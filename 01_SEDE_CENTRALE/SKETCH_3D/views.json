@@ -1,0 +1,242 @@
+[
+  {
+    "file": "render_01_front_via_aragona.png",
+    "pos": [
+      -41.0,
+      -68.5,
+      15.5
+    ],
+    "target": [
+      3.0,
+      -30.0,
+      7.2
+    ],
+    "lens": 34.0,
+    "samples": 40
+  },
+  {
+    "file": "render_02_pronao_ingresso_100.png",
+    "pos": [
+      -8.5,
+      -52.5,
+      7.2
+    ],
+    "target": [
+      0.0,
+      -31.5,
+      7.8
+    ],
+    "lens": 34.0,
+    "samples": 48
+  },
+  {
+    "file": "render_03_birdseye_3q_NE.png",
+    "pos": [
+      82.0,
+      -86.0,
+      50.0
+    ],
+    "target": [
+      0.0,
+      -1.0,
+      4.5
+    ],
+    "lens": 31.0,
+    "samples": 32
+  },
+  {
+    "file": "render_04_birdseye_3q_SW.png",
+    "pos": [
+      -84.0,
+      88.0,
+      50.0
+    ],
+    "target": [
+      0.0,
+      1.0,
+      4.5
+    ],
+    "lens": 31.0,
+    "samples": 32
+  },
+  {
+    "file": "render_05_cortile_canestri_esedra.png",
+    "pos": [
+      0.0,
+      14.0,
+      2.3
+    ],
+    "target": [
+      0.0,
+      -14.0,
+      6.5
+    ],
+    "lens": 24.0,
+    "samples": 44
+  },
+  {
+    "file": "render_06_zenith_coperture.png",
+    "pos": [
+      0.0,
+      -1.0,
+      162.0
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lens": 33.0,
+    "samples": 32
+  },
+  {
+    "file": "render_07_interno_corridoio_aule.png",
+    "pos": [
+      -29.35,
+      -18.8,
+      2.72
+    ],
+    "target": [
+      -33.4,
+      -6.0,
+      2.42
+    ],
+    "lens": 19.0,
+    "samples": 48
+  },
+  {
+    "file": "render_08_interno_atrio_esedra.png",
+    "pos": [
+      -2.2,
+      -29.2,
+      2.72
+    ],
+    "target": [
+      0.6,
+      -16.8,
+      2.85
+    ],
+    "lens": 19.0,
+    "samples": 48
+  },
+  {
+    "file": "render_09_via_vitrani_est.png",
+    "pos": [
+      56.5,
+      -33.0,
+      9.0
+    ],
+    "target": [
+      40.5,
+      6.0,
+      7.6
+    ],
+    "lens": 30.0,
+    "samples": 40
+  },
+  {
+    "file": "render_10_via_liberta_sud.png",
+    "pos": [
+      23.0,
+      47.5,
+      8.6
+    ],
+    "target": [
+      -8.0,
+      34.5,
+      7.2
+    ],
+    "lens": 30.0,
+    "samples": 40
+  },
+  {
+    "file": "render_11_via_casardi_ovest.png",
+    "pos": [
+      -72.0,
+      -58.0,
+      26.0
+    ],
+    "target": [
+      -30.0,
+      0.0,
+      8.0
+    ],
+    "lens": 32.0,
+    "samples": 48
+  },
+  {
+    "file": "render_12_interno_aula_piano_primo.png",
+    "pos": [
+      -32.4,
+      -15.8,
+      7.21
+    ],
+    "target": [
+      -38.2,
+      -19.6,
+      6.9
+    ],
+    "lens": 18.0,
+    "samples": 56
+  },
+  {
+    "file": "render_13_interno_corridoio_piano_primo.png",
+    "pos": [
+      -30.2,
+      -14.0,
+      7.21
+    ],
+    "target": [
+      -30.2,
+      20.0,
+      7.0
+    ],
+    "lens": 20.0,
+    "samples": 56
+  },
+  {
+    "file": "render_14_interno_aula_magna.png",
+    "pos": [
+      0.0,
+      -12.3,
+      7.3
+    ],
+    "target": [
+      0.0,
+      -20.0,
+      6.7
+    ],
+    "lens": 20.0,
+    "samples": 64
+  },
+  {
+    "file": "render_15_cortile_retro_de_nittis.png",
+    "pos": [
+      0.0,
+      2.0,
+      2.35
+    ],
+    "target": [
+      0.0,
+      20.9,
+      6.5
+    ],
+    "lens": 30.0,
+    "samples": 48
+  },
+  {
+    "file": "render_16_dettaglio_persiane.png",
+    "pos": [
+      -26.0,
+      -42.0,
+      7.0
+    ],
+    "target": [
+      -32.0,
+      -31.9,
+      5.8
+    ],
+    "lens": 85.0,
+    "samples": 64
+  }
+]

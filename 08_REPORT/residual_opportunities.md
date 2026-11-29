@@ -1,0 +1,10 @@
+# Opportunità di ricerca residue
+
+1. **Planimetrie**: cercare l'URL del PDF 2021 nel cache di Google (`cache:` non più disponibile), in copie di siti terzi (Comune di Barletta, MIUR, portali edilizi, bandi di gara), oppure richiedere il file all'istituto. L'URL attuale è 404 e non è archive.org.
+2. **Fotografie degli studenti**: Instagram/Facebook/TikTok non sono accessibili senza autenticazione. Un ricercatore con accesso autorizzato dovrebbe cercare hashtag `#LiceoCasardi`, `#CasardiBarletta`, `#CasardiLife` e la geolocalizzazione della scuola, limitandosi a contenuti pubblici ed evitando profilazione di minori.
+3. **Video**: cercare YouTube con `site:youtube.com "Liceo Casardi" Barletta` e scaricare i video pubblici con yt-dlp; estrarre fotogrammi e registrarne timestamp (materiale supplementare, non conteggiatto nella soglia).
+4. **BarlettaViva**: il crawl delle categorie è stato interrotto al limite di 59 pagine per categoria; riprendere da `page=60` per `scuola-e-formazione`, `la-citta`, `eventi`, `cronaca` e cercare ulteriori articoli con foto di eventi interni.
+5. **Altre testate**: verificare `buonasera24.it` (gallerie con `resizer/` URL), `barlettanews.it`, `gazzettadelmezzogiorno.it`, `telesveva.it`, `antenna sud` archive storico, `Tribune del Sud`. Le gallerie di `buonasera24.it` non sono state ancora scaricate.
+6. **Sede Via Botticelli e Monastero San Ruggero**: non è stato trovato materiale attribuibile con certezza. Cercare termini `plesso San Ruggero Barletta foto`, `consegna aule Casardi San Ruggero`, `Via Botticelli Casardi`.
+7. **Ex alunni e fotografi locali**: cercare portfolio pubblici di fotografi che hanno documentato concerti e saggi del Casardi (es. "Foto Giuseppe Schiavone", "Ruggiero Di Benedetto", "Ida Vinella").
+8. **Verifica delle immagini in `07_NON_CLASSIFICATO`**: 240 immagini hanno contesto Casardi ma non sono state verificate come appartenenti a Via d'Aragona. Un operatore con accesso alle sedi può confrontarle con gli interni reali e spostarle nella cartella corretta.
