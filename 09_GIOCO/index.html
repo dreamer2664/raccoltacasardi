@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liceo Casardi — Sede Centrale — Esplorazione in prima persona (Fase B)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #111; font-family: 'Segoe UI', sans-serif; }
+  #canvas { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
+  #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        pointer-events: none; color: #fff; text-shadow: 0 0 4px #000; }
+  #hud { position: absolute; top: 20px; left: 20px; pointer-events: auto;
+         max-width: 420px; }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px;
+               border: 2px solid rgba(0,255,255,0.9); border-radius: 50%;
+               transform: translate(-50%,-50%); pointer-events: none; }
+  #crosshair::after { content:''; position: absolute; top: 50%; left: 50%;
+                      width: 2px; height: 2px; background: #0ff;
+                      transform: translate(-50%,-50%); }
+  #instructions { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+                  background: rgba(0,0,0,0.6); padding: 12px 20px; border-radius: 8px;
+                  font-size: 14px; line-height: 1.6; pointer-events: auto; }
+  #instructions b { color: #0ff; }
+  #panel { position: absolute; top: 100px; left: 20px; width: 340px;
+           background: rgba(0,0,0,0.75); border: 1px solid #444; border-radius: 10px;
+           padding: 16px; pointer-events: auto; display: none; color: #eee;
+           font-size: 13px; line-height: 1.5; }
+  #panel h2 { margin-top: 0; color: #0ff; font-size: 16px; border-bottom: 1px solid #444;
+              padding-bottom: 8px; margin-bottom: 10px; }
+  #panel .row { margin: 6px 0; }
+  #panel .label { color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  #panel .value { color: #fff; font-weight: 600; }
+  #panel .btn { margin-top: 12px; padding: 8px 14px; background: #0aa; border: none;
+                color: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  #panel .btn:hover { background: #0cc; }
+  #panel .btn:active { background: #088; }
+  #panel .btn.secondary { background: #555; }
+  #panel .btn.secondary:hover { background: #777; }
+  #status { position: absolute; bottom: 20px; right: 20px; font-size: 12px;
+            color: #888; pointer-events: none; }
+  #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+             color: #fff; font-size: 18px; pointer-events: none; }
+  #unlock { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+            background: rgba(0,0,0,0.8); border: 2px solid #0ff; color: #fff;
+            padding: 24px 40px; border-radius: 12px; font-size: 18px; cursor: pointer;
+            pointer-events: auto; text-align: center; display: none; }
+  #unlock:hover { background: rgba(0,0,0,0.95); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="canvas"></div>
+<div id="crosshair"></div>
+
+<div id="ui">
+  <div id="hud">
+    <div id="panel">
+      <h2 id="panelTitle">Oggetto selezionato</h2>
+      <div class="row"><span class="label">Tipo</span><br><span id="pKind" class="value">—</span></div>
+      <div class="row"><span class="label">Posizione</span><br><span id="pPos" class="value">—</span></div>
+      <div class="row"><span class="label">Stato</span><br><span id="pState" class="value">—</span></div>
+      <div class="row"><span class="label">Meta</span><br><span id="pMeta" class="value">—</span></div>
+      <button id="btnToggle" class="btn" onclick="window.game.toggleSelected()">Apri / Chiudi</button>
+      <button id="btnClose" class="btn secondary" onclick="window.game.closePanel()">Chiudi pannello</button>
+    </div>
+    <div id="instructions">
+      <b>WASD</b> = muoversi &nbsp;|&nbsp; <b>Mouse</b> = guarda &nbsp;|&nbsp;
+      <b>Clic sinistro</b> = seleziona / interagisci &nbsp;|&nbsp; <b>Esc</b> = sblocca mouse<br>
+      Porte, finestre, sedie e banchi sono oggetti reali e interattivi.
+    </div>
+  </div>
+  <div id="status">Caricamento modello…</div>
+  <div id="loading">Caricamento modello 3D…</div>
+  <div id="unlock" onclick="window.game.lockPointer()">Clicca per entrare nell'esplorazione</div>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./lib/three.module.js",
+      "three/addons/": "./lib/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+  // Espone le dipendenze su window per game.js (modulo classico)
+  window.THREE = THREE;
+  window.PointerLockControls = PointerLockControls;
+  window.GLTFLoader = GLTFLoader;
+
+  import './game.js';
+</script>
+
+</body>
+</html>

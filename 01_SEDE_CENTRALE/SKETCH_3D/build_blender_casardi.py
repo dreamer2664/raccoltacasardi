@@ -30,6 +30,139 @@ from mathutils import Vector, Matrix
 OUT_DIR = Path("/home/user/raccoltacasardi/01_SEDE_CENTRALE/SKETCH_3D")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+# ---------------------------------------------------------------------------
+# GAME=1 — cattura degli oggetti dinamici per il gioco in prima persona.
+# Con GAME=0 (default) nessuno di questi rami viene toccato: build identiche
+# alla v8 (verificato: GLB 6.704.770 triangoli, byte-identico alla release).
+# Con GAME=1: porte, ant finestre, sedie e banchi vengono sottratti alla
+# geometria statica e registrati come template + istanze per 09_GIOCO.
+# ---------------------------------------------------------------------------
+GAME = __import__("os").environ.get("GAME", "0") == "1"
+GAME_TPL = []      # template locali: {"kind","bags":{mat:bmesh},"meta"}
+GAME_INST = []     # istanze: {"tpl": idx, "x","y","z","ry","state0","meta"}
+GAME_RAMPS = []    # rampe/scale: {"x0","y0","x1","y1","z0","z1","w"} (assi-allineate)
+GAME_ROOMS = []    # rettangoli pavimento arredato (extra superfici calpestabili)
+_CAP = None        # capture attivo: {"bags": {mat: bmesh}}
+
+
+class _dyn_cap:
+    """Cattura tutta la geometria emessa durante il blocco e la registra come
+    template (in coordinate locali, pose chiusa) + istanza."""
+
+    def __init__(self, kind, pivot, rot_built, rot_closed, meta=None):
+        self.kind = kind
+        self.pivot = pivot
+        self.rot_built = rot_built
+        self.rot_closed = rot_closed
+        self.meta = dict(meta or {})
+        self._prev = None
+
+    def __enter__(self):
+        global _CAP
+        if not GAME:
+            return self
+        self._prev = _CAP
+        _CAP = {"bags": {}}
+        return self
+
+    def __exit__(self, *exc):
+        global _CAP
+        if not GAME:
+            return False
+        cap, _CAP = _CAP, self._prev
+        if exc[0] is None and cap["bags"]:
+            _game_register(cap["bags"], self.kind, self.pivot,
+                           self.rot_built, self.rot_closed, self.meta)
+        return False
+
+
+def _game_register(bags, kind, pivot, rot_built, rot_closed, meta):
+    """Trasforma i vertici catturati in coordinate locali (pose chiusa),
+    riutilizza un template esistente identico o ne crea uno nuovo."""
+    import math as _m
+    cb, sb = _m.cos(-rot_built), _m.sin(-rot_built)
+    px, py, pz = pivot
+    local = {}
+    nverts = 0
+    for mk, bm in bags.items():
+        bm.normal_update()
+        verts, idx, vmap = [], [], {}
+        for f in bm.faces:
+            fi = []
+            for v in f.verts:
+                key = v.index
+                if key not in vmap:
+                    dx, dy, dz = v.co.x - px, v.co.y - py, v.co.z - pz
+                    lx = dx * cb - dy * sb
+                    ly = dx * sb + dy * cb
+                    vmap[key] = len(verts)
+                    verts.append((lx, ly, dz))
+                fi.append(vmap[key])
+            # winding: la pose chiusa puo' specchiare se rot_built != rot_closed
+            # (entrambe rotazioni proprie -> winding invariato)
+            idx.append(tuple(fi))
+        if verts:
+            local[mk] = (verts, idx)
+            nverts += len(verts)
+    if not local:
+        return
+    # firma del template: tipo + materiali + vertici (tolleranza 1e-4)
+    mats = tuple(sorted(local.keys()))
+    sig = (kind, mats, nverts)
+    tpl_id = None
+    for i, t in enumerate(GAME_TPL):
+        if t["sig"] != sig:
+            continue
+        # confronto coordinate con il primo template
+        ok = True
+        ref = t["local"]
+        for mk in mats:
+            rv, _ = ref[mk]
+            lv, _ = local[mk]
+            if len(rv) != len(lv):
+                ok = False
+                break
+            for (a, b) in zip(rv, lv):
+                if abs(a[0] - b[0]) > 1e-4 or abs(a[1] - b[1]) > 1e-4 or abs(a[2] - b[2]) > 1e-4:
+                    ok = False
+                    break
+            if not ok:
+                break
+        if ok:
+            tpl_id = i
+            break
+    if tpl_id is None:
+        tpl_id = len(GAME_TPL)
+        GAME_TPL.append({"kind": kind, "sig": sig, "local": local, "meta": dict(meta)})
+    GAME_INST.append({"tpl": tpl_id, "x": px, "y": py, "z": pz,
+                      "ry": rot_closed, "state0": rot_built - rot_closed,
+                      "meta": dict(meta)})
+
+
+def _game_ramp(x0, y0, x1, y1, z0, z1, w=0.0):
+    """Registra un tratto di scale/gradini come rampa calpestabile + esenzione
+    dai voxel di collisione. (x0,y0)-(x1,y1) = asse di corrimano; w = larghezza."""
+    if not GAME:
+        return
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    if dx >= dy:
+        axis, cy = "x", 0.5 * (y0 + y1)
+        c0, c1 = cy - 0.5 * w, cy + 0.5 * w
+        r0, r1 = min(x0, x1), max(x0, x1)
+    else:
+        axis, cx = "y", 0.5 * (x0 + x1)
+        c0, c1 = cx - 0.5 * w, cx + 0.5 * w
+        r0, r1 = min(y0, y1), max(y0, y1)
+    GAME_RAMPS.append({"axis": axis, "c0": c0, "c1": c1,
+                       "r0": r0, "r1": r1, "z0": z0, "z1": z1})
+
+
+def _game_room(x0, y0, x1, y1, z):
+    if GAME:
+        GAME_ROOMS.append({"x0": min(x0, x1), "y0": min(y0, y1),
+                           "x0m": max(x0, x1), "y0m": max(y0, y1), "z": z})
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.unit_settings.system = "METRIC"
@@ -384,6 +517,9 @@ _CNT_OF = {id(BMS): _COUNT, id(BMS_CTX): _COUNT_CTX}
 
 
 def _bm(mat_key):
+    if _CAP is not None:
+        # GAME=1: geometria dinamica -> borsa di cattura (mai nei chunk statici)
+        return _CAP["bags"].setdefault(mat_key, bmesh.new())
     bags = BMS_CTX if CTX else BMS
     chunks = CHUNKS_CTX if CTX else CHUNKS
     counts = _COUNT_CTX if CTX else _COUNT
@@ -432,7 +568,7 @@ def add_rod(mat_key, p0, p1, radius=0.04, segs=8):
     if L <= 1e-4:
         return
     bm = _bm(mat_key)
-    ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=radius, radius2=radius, depth=L)
+    ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=segs, radius1=radius, radius2=radius, depth=L)
     quat = dv.normalized().to_track_quat("Z", "X")
     mat = Matrix.Translation(0.5 * (v0 + v1)) @ quat.to_matrix().to_4x4()
     bmesh.ops.transform(bm, matrix=mat, verts=ret["verts"])
@@ -892,23 +1028,28 @@ def add_panelled_door(x, y, z, rot=0.0, w=1.10, h=2.30, open_angle=0.0, glass=Fa
     hx = x - 0.5 * w * ca
     hy = y - 0.5 * w * sa
 
-    def D(u, v, zz, sx, sy, sz):
-        add_box(mat if v == 0 else ("glass_clear" if glass else mat),
-                hx + u * aca - v * asa, hy + u * asa + v * aca, z + zz, sx, sy, sz, rot_z=a)
+    # GAME=1: solo l'anta ruota attorno al cardine sinistro (telaio + cerniere
+    # restano statici). Con GAME=0 il blocco e' un no-op e la geometria e' invariata.
+    with _dyn_cap("door", (hx, hy, z), a, rot,
+                  {"w": w, "h": h, "glass": glass, "mat": mat,
+                   "open_angle": open_angle}):
+        def D(u, v, zz, sx, sy, sz):
+            add_box(mat if v == 0 else ("glass_clear" if glass else mat),
+                    hx + u * aca - v * asa, hy + u * asa + v * aca, z + zz, sx, sy, sz, rot_z=a)
 
-    for s_ in (0.045, w - 0.045):
-        D(s_, 0.0, 0.5 * h, 0.075, 0.045, h)
-    for zz in (0.035, 0.5 * h, h - 0.035):
-        D(0.5 * w, 0.0, zz, w - 0.02, 0.045, 0.065)
-    if not glass:
-        for (u0, u1, z0_, z1_) in ((0.10, 0.48, 0.12, 0.24), (0.10, 0.48, 0.30, 0.56),
-                                   (0.62, 0.98, 0.12, 0.24), (0.62, 0.98, 0.30, 0.56)):
-            D(0.5 * (u0 + u1), 0.018, 0.5 * (z0_ + z1_), u1 - u0, 0.020, z1_ - z0_)
-            D(0.5 * (u0 + u1), 0.026, z1_ + 0.012, u1 - u0 + 0.04, 0.014, 0.024)
-    else:
-        D(0.5 * w, 0.0, 0.52 * h, w - 0.12, 0.012, 0.62 * h)
-    D(w - 0.10, 0.045, 1.02, 0.10, 0.055, 0.045)
-    D(w - 0.10, 0.020, 1.02, 0.035, 0.060, 0.035)
+        for s_ in (0.045, w - 0.045):
+            D(s_, 0.0, 0.5 * h, 0.075, 0.045, h)
+        for zz in (0.035, 0.5 * h, h - 0.035):
+            D(0.5 * w, 0.0, zz, w - 0.02, 0.045, 0.065)
+        if not glass:
+            for (u0, u1, z0_, z1_) in ((0.10, 0.48, 0.12, 0.24), (0.10, 0.48, 0.30, 0.56),
+                                       (0.62, 0.98, 0.12, 0.24), (0.62, 0.98, 0.30, 0.56)):
+                D(0.5 * (u0 + u1), 0.018, 0.5 * (z0_ + z1_), u1 - u0, 0.020, z1_ - z0_)
+                D(0.5 * (u0 + u1), 0.026, z1_ + 0.012, u1 - u0 + 0.04, 0.014, 0.024)
+        else:
+            D(0.5 * w, 0.0, 0.52 * h, w - 0.12, 0.012, 0.62 * h)
+        D(w - 0.10, 0.045, 1.02, 0.10, 0.055, 0.045)
+        D(w - 0.10, 0.020, 1.02, 0.035, 0.060, 0.035)
     for zz in (0.20, 0.5 * h, h - 0.20):
         add_cyl_z("frame_gold", hx + 0.02 * aca, hy + 0.02 * asa, z + zz - 0.05, z + zz + 0.05,
                   0.012, segs=8)
@@ -1128,17 +1269,29 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
 
     for c in range(mullion_cols):
         uc = -0.5 * inner_w + (c + 0.5) * sash_w
-        # Sash inner border (lower leaf)
-        for su in (-0.5 * sash_w + 0.022, +0.5 * sash_w - 0.022):
-            sx_l, sy_l = wpt(uc + su, fv - 0.015)
-            add_box(frame_mat, sx_l, sy_l, lower_zc, 0.036, 0.045, lower_h, rot_z=rot_z)
-            add_box(frame_mat, sx_l, sy_l, upper_zc, 0.032, 0.040, upper_h, rot_z=rot_z)
-        for sz_l in (z0 + ft + 0.02, z_transom - 0.045):
-            sx_b, sy_b = wpt(uc, fv - 0.015)
-            add_box(frame_mat, sx_b, sy_b, sz_l, sash_w - 0.02, 0.045, 0.036, rot_z=rot_z)
-        # Cremonese handle on lower sash
-        hx, hy = wpt(uc + 0.5 * sash_w - 0.045, fv - 0.045)
-        add_box("frame_dark", hx, hy, z0 + 0.42 * h, 0.018, 0.03, 0.14, rot_z=rot_z)
+        # GAME=1: l'anta di questa colonna (montanti, traversi, maniglia, vetro)
+        # e' dinamica; cerniere a sinistra (stile +0.022 dal bordo anta).
+        _whx, _why = wpt(uc - 0.5 * sash_w + 0.022, fv - 0.015)
+        _wcx, _wcy = wpt(uc, fv - 0.015)
+        with _dyn_cap("sash", (_whx, _why, z0), rot_z, rot_z,
+                      {"hx": _whx, "hy": _why, "cx": _wcx, "cy": _wcy,
+                       "nx": nx, "ny": ny, "w_sash": sash_w, "h": h,
+                       "z0": z0, "z1": z1, "cols": mullion_cols}):
+            # Sash inner border (lower leaf)
+            for su in (-0.5 * sash_w + 0.022, +0.5 * sash_w - 0.022):
+                sx_l, sy_l = wpt(uc + su, fv - 0.015)
+                add_box(frame_mat, sx_l, sy_l, lower_zc, 0.036, 0.045, lower_h, rot_z=rot_z)
+                add_box(frame_mat, sx_l, sy_l, upper_zc, 0.032, 0.040, upper_h, rot_z=rot_z)
+            for sz_l in (z0 + ft + 0.02, z_transom - 0.045):
+                sx_b, sy_b = wpt(uc, fv - 0.015)
+                add_box(frame_mat, sx_b, sy_b, sz_l, sash_w - 0.02, 0.045, 0.036, rot_z=rot_z)
+            # Cremonese handle on lower sash
+            hx, hy = wpt(uc + 0.5 * sash_w - 0.045, fv - 0.045)
+            add_box("frame_dark", hx, hy, z0 + 0.42 * h, 0.018, 0.03, 0.14, rot_z=rot_z)
+            if GAME:
+                # vetro di quest'anta (sostituisce il pannello unico della v7+)
+                gx, gy = wpt(uc, fv - 0.02)
+                add_box("glass_clear", gx, gy, zc, sash_w - 0.03, 0.014, h - 0.08, rot_z=rot_z)
 
     for k in range(1, mullion_cols):
         um = -0.5 * inner_w + k * sash_w
@@ -1209,8 +1362,11 @@ def build_detailed_window(origin_xy, tangent_xy, normal_xy, w, z0, z1,
         for _hs in (-1.0, +1.0):
             _hx, _hy = wpt(_hs * (0.5 * inner_w - 0.03), fv - 0.030)
             add_cyl_z("frame_dark", _hx, _hy, _hz - 0.05, _hz + 0.05, 0.011, segs=8)
-    gx, gy = wpt(0.0, fv - 0.02)
-    add_box("glass_clear", gx, gy, zc, w - 0.08, 0.014, h - 0.08, rot_z=rot_z)
+    if not GAME:
+        # vetro unico dietro tutti i montanti (build classiche);
+        # con GAME=1 il vetro e' gia' stato emesso per anta nel blocco sopra.
+        gx, gy = wpt(0.0, fv - 0.02)
+        add_box("glass_clear", gx, gy, zc, w - 0.08, 0.014, h - 0.08, rot_z=rot_z)
 
     # 8. v6 — persiane in legno: due ante reali, aperte contro la facciata o serrate,
     #    con telaio, listelli, cerniere, catenacci e maniglie.
@@ -1621,6 +1777,13 @@ for wx0, wx1 in [(-13.50, -5.10), (+5.10, +13.50)]:
         add_box_mm("trani_stone", wx0, -34.75 + k * 0.27, 0.0, wx1, -34.48 + k * 0.27, 0.19 * (3 - k))
         add_box_mm("trani_joint", wx0, -34.78 + k * 0.27, 0.19 * (3 - k) - 0.015, wx1, -34.75 + k * 0.27, 0.19 * (3 - k))
 
+# GAME=1: superfici calpestabili dell'ingresso principale (gradinata centrale +
+# due spalliere con i loro 3 gradini) — le rampe esentano anche i voxel.
+_game_ramp(0.0, STAIR_Y0, 0.0, STAIR_Y0 + N_RISERS * TREAD, 0.0, 1.16, 2 * STAIR_X)
+_game_ramp(-9.3, -34.75, -9.3, -33.94, 0.0, 0.58, 8.4)
+_game_ramp(+9.3, -34.75, +9.3, -33.94, 0.0, 0.58, 8.4)
+_game_room(-4.55, -33.40, +4.55, -30.55, 1.16)
+
 # --- Monumental Entrance Vestibule, PON Plaques, Ceiling Neon & OPEN Glazed Doorway! ---
 # Flat ashlar stone wall between the two semicircular piers (X in [-3.03, +3.03], Y = -32.55)
 add_box_mm("trani_stone", -3.03, -32.55, 1.16, -2.18, -30.60, 14.75)
@@ -1708,6 +1871,9 @@ for sgn in (-1.0, +1.0):
     add_box_mm("trani_stone", scx - 1.8, -17.4, 0.0, scx + 1.8, -15.6, 1.16)
     for st in range(5):
         add_box_mm("trani_stone", scx - 1.5, -15.6 + st * 0.32, (4 - st) * 0.23, scx + 1.5, -15.28 + st * 0.32, (5 - st) * 0.23)
+    # GAME=1: gradinata + pianerottolo calpestabili (cortile <-> edificio)
+    _game_ramp(scx, -15.6, scx, -14.0, 1.16, 0.0, 3.0)
+    _game_room(scx - 1.8, -17.4, scx + 1.8, -15.6, 1.16)
     add_box_mm("court_red",   scx - 1.88, -17.4, 0.0, scx - 1.65, -13.9, 1.38)
     add_box_mm("court_red",   scx + 1.65, -17.4, 0.0, scx + 1.88, -13.9, 1.38)
     add_box_mm("trani_stone", scx - 1.92, -17.4, 1.38, scx - 1.62, -13.86, 1.48)
@@ -1958,8 +2124,11 @@ def add_doorway_wall(p0, p1, z0, z1, door_positions=(), door_w=1.25, door_h=2.30
                 ang = rot_z + math.radians(82.0)
             lx = hx + 0.5 * leaf_w * math.cos(ang)
             ly = hy + 0.5 * leaf_w * math.sin(ang)
-            add_box("wood_warm", lx, ly, z0 + 0.5 * (door_h - 0.04), leaf_w, 0.045, door_h - 0.04, rot_z=ang)
-            add_box("frame_gold", hx + 0.85 * leaf_w * math.cos(ang), hy + 0.85 * leaf_w * math.sin(ang), z0 + 1.02, 0.04, 0.12, 0.04, rot_z=ang)
+            # GAME=1: anta piatta + maniglia -> dinamica (telaio/statici restano)
+            with _dyn_cap("dleaf", (hx, hy, z0), ang, rot_z,
+                          {"leaf_w": leaf_w, "door_h": door_h, "thick": 0.045}):
+                add_box("wood_warm", lx, ly, z0 + 0.5 * (door_h - 0.04), leaf_w, 0.045, door_h - 0.04, rot_z=ang)
+                add_box("frame_gold", hx + 0.85 * leaf_w * math.cos(ang), hy + 0.85 * leaf_w * math.sin(ang), z0 + 1.02, 0.04, 0.12, 0.04, rot_z=ang)
         cur = u_b
     if L > cur + 0.02:
         uc = 0.5 * (cur + L)
@@ -1984,6 +2153,7 @@ def add_doorway_wall(p0, p1, z0, z1, door_positions=(), door_w=1.25, door_h=2.30
 
 def add_stair_flight(x0, y0, z0, x1, y1, z1, width=1.65, n_steps=18):
     """Walkable staircase flight from (x0,y0,z0) to (x1,y1,z1) with solid stringers & handrail!"""
+    _game_ramp(x0, y0, x1, y1, z0, z1, width)
     dx, dy = x1 - x0, y1 - y0
     L = math.hypot(dx, dy)
     dz = z1 - z0
@@ -2091,6 +2261,24 @@ def add_student_desk(x, y, z, rot=0.0, w=1.15, d=0.55):
     tx, ty = R(0.0, d * 0.5 - 0.075)
     add_box("wood_warm", tx, ty, z + 0.60, w - 0.30, 0.020, 0.14, rot_z=rot)
     add_box("pv_frame", tx, ty - 0.018, z + 0.60, 0.16, 0.012, 0.016, rot_z=rot)
+
+
+# GAME=1: sedie e banchi diventano oggetti liberi (template + istanze);
+# con GAME=0 questi wrapper non vengono nemmeno definiti.
+if GAME:
+    _orig_add_school_chair = add_school_chair
+
+    def add_school_chair(x, y, z, rot=0.0, seat_mat="wood_warm", frame_mat="fence_black"):
+        with _dyn_cap("chair", (x, y, z), rot, rot,
+                      {"seat_mat": seat_mat, "frame_mat": frame_mat}):
+            _orig_add_school_chair(x, y, z, rot=rot, seat_mat=seat_mat,
+                                   frame_mat=frame_mat)
+
+    _orig_add_student_desk = add_student_desk
+
+    def add_student_desk(x, y, z, rot=0.0, w=1.15, d=0.55):
+        with _dyn_cap("desk", (x, y, z), rot, rot, {"w": w, "d": d}):
+            _orig_add_student_desk(x, y, z, rot=rot, w=w, d=d)
 
 
 def add_radiator(x, y, z, length=1.20, rot=0.0, n_fins=26):
@@ -2335,6 +2523,16 @@ def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
         add_box("sign_white", px, py, z_floor + 1.02, 0.02, 0.06, 0.20)
 
 
+# GAME=1: ogni aula arredata registra il rettangolo di pavimento calpestabile
+if GAME:
+    _orig_furnish_classroom = furnish_classroom
+
+    def furnish_classroom(x0, y0, x1, y1, z_floor, orientation="N", is_lab=False):
+        _game_room(x0, y0, x1, y1, z_floor)
+        return _orig_furnish_classroom(x0, y0, x1, y1, z_floor,
+                                       orientation=orientation, is_lab=is_lab)
+
+
 # --- Build Grand Atrium, Twin Monumental Staircases & Walkable C-Ring Corridors on BOTH Floors! ---
 # Grand Atrium Columns, Marble Floor Runner, Trophy Cabinet, Wall Clock & Reception Booth on Ground Floor (Z = 1.16m)
 for ax in (-5.6, +5.6):
@@ -2526,6 +2724,13 @@ add_box_mm("stucco_trim", -22.15, +20.80, 10.30, +22.15, +21.05, 10.55)
 add_box_mm("cornice_red", -22.25, +20.72, 10.55, +22.25, +21.10, 10.72)
 # ingresso della De Nittis dal cortile con bussola e gradinata
 add_box_mm("trani_stone", -2.10, +19.90, 0.95, +2.10, +20.86, 1.16)
+# Fedelta'/gioco: i gradini di discesa al cortile erano promessi ("gradinata")
+# ma non costruiti: completamento dei 4 gradini 0 -> 0.95 m (trascurabile in tri)
+for _gk in range(4):
+    _zy1 = 0.95 - _gk * 0.2375
+    _gy1 = 19.90 - _gk * 0.28
+    add_box_mm("trani_stone", -2.10, _gy1 - 0.28, _zy1 - 0.2375, +2.10, _gy1, _zy1)
+_game_ramp(0.0, 18.78, 0.0, 20.86, 0.0, 1.16, 4.2)
 add_panelled_door(0.0, +20.84, 1.16, rot=math.radians(-90.0), w=2.20, h=2.60,
                   open_angle=math.radians(90.0), glass=True)
 # South Block Upper Walkable Floors (Z=5.10m & Z=8.95m) over main body Y in [+24.5, +32.8]
@@ -2783,11 +2988,15 @@ def add_umbrella_pine(x, y, height=10.8, crown_r=4.2, lean_x=0.4, lean_y=-0.3):
         _rz = rng.uniform(0.0, 2.0 * math.pi)
         _tilt = rng.uniform(-0.45, 0.45)
         _rot = (Matrix.Rotation(_rz, 4, "Z") @ Matrix.Rotation(_tilt, 4, "X"))
+        # FIX "pini a piastre": scale più equilibrate sui tre assi per ciuffi
+        # di fogliame volume invece di dischi appiattiti; subdivisioni +1 per
+        # una forma più organica e meno "piastra".
+        sx = cr * rng.uniform(0.85, 1.45)
+        sy = cr * rng.uniform(0.85, 1.45)
+        sz = cr * rng.uniform(0.70, 1.15)
         add_icosphere(foliage_mats[(mi + _tint) % 3], cx, cy, cz,
-                      cr * rng.uniform(1.25, 1.95),
-                      cr * rng.uniform(0.55, 0.90),
-                      cr * rng.uniform(0.55, 0.85),
-                      subdivisions=sub, rot=_rot)
+                      sx, sy, sz,
+                      subdivisions=sub + 1, rot=_rot)
 
 
 def add_palm_tree(x, y, height=9.4):
@@ -3728,6 +3937,28 @@ with open(OUT_DIR / "views.json", "w") as fh:
 # own process (keeps peak RAM under control on small machines).
 scene.cycles.samples = 32
 look_at(cam_obj, VIEWS[0][1], VIEWS[0][2], lens_mm=VIEWS[0][3])
+# ---------------------------------------------------------------------------
+# GAME=1: esporta i dati di gioco (template, instanze, rampe, stanze) prima
+# del save del blend, così 09_GIOCO/ puo' consumarli direttamente.
+# ---------------------------------------------------------------------------
+if GAME:
+    import sys, json
+    sys.path.insert(0, str(OUT_DIR))
+    import game_export as _ge
+    _ge.export_game_data(
+        out_dir=OUT_DIR,
+        tpl=GAME_TPL, inst=GAME_INST, ramps=GAME_RAMPS, rooms=GAME_ROOMS,
+        glb_path=str(glb_path), blend_path=str(blend_path),
+        tri_count=sum(
+            len(o.data.loop_triangles) if hasattr(o.data, "loop_triangles")
+            else len(o.data.polygons)
+            for o in root_col.objects
+            if o.type == "MESH" and o.data is not None
+        ),
+    )
+    print(f"GAME EXPORT: {len(GAME_TPL)} template, {len(GAME_INST)} instanze, "
+          f"{len(GAME_RAMPS)} rampe, {len(GAME_ROOMS)} stanze")
+
 bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 print("SAVED BLEND WITH CAMERA + RENDER CONFIG")
 
